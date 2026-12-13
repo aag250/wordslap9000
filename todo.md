@@ -1,5 +1,3 @@
-* When it is not their turn, users should still be able to play around with putting tiles on the board, they just can't actually play a word until it is their turn. If they put tiles on the board and another player puts tiles on the same spot to create a conflict, the player whose turn it isn't (who was just playing around with tiles) has theirs removed to the tray. 
-
 * Since we have very few players, intead of searching by username, have a list that the user can both search or just select from. 
 
 * Investigate the feasibility of making this a stand-alone android app. Remember that I don't want to actually pay for anything. 
@@ -14,8 +12,5 @@
 
 * Build the dictionary-change screens (O3): propose adding or removing a word from a game, every player in that game agrees, and an admin page to see and revoke changes. The database tables, and challenges respecting agreed changes, already exist.
 
-* Make sure the admin account `anthony` is registered on the live site (sign-up is open, so anyone could take the name).
-
 * Admin: a way to delete users. The test accounts test_ann, test_ben, test_cyn and test_dee were created on the live site for testing and can't be removed yet.
 
-* Decide whether people outside a game can view it by its link. Right now any logged-in user with the link sees the board, scores and move log (never racks or the bag) but can't act.

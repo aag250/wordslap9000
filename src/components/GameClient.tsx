@@ -51,10 +51,15 @@ export function GameClient({ view }: { view: GameView }) {
   const [busy, startTransition] = useTransition();
   const [status, setStatus] = useState<ActionState>(undefined);
 
-  // Local, unsaved state, which refers to rack tiles by index. It's reset whenever the game moves on
-  // or the rack changes, during render: stale indices must never be used (the rack can shrink).
+  // Players can arrange tiles on the board at any time; only playing waits for their turn.
+  const mePlayer = view.players.find((p) => p.seat === view.mySeat);
+  const canArrange = view.status === "active" && mePlayer?.status === "active";
+
+  // Local, unsaved state, which refers to rack tiles by index. It's reset during render whenever the
+  // rack changes: stale indices must never be used (the rack can shrink). Other players' moves don't
+  // change the rack, so tiles being arranged while waiting survive them.
   const freshOrder = view.myRack.map((_, i) => i);
-  const rackKey = `${view.moveCount}:${view.myRack.map((t) => t.letter).join("")}`;
+  const rackKey = view.myRack.map((t) => (t.blank ? "?" : t.letter)).join("");
   const [seenRackKey, setSeenRackKey] = useState(rackKey);
   const [orderState, setOrder] = useState<number[]>(freshOrder);
   const [draftsState, setDrafts] = useState<Draft[]>([]);
@@ -70,8 +75,14 @@ export function GameClient({ view }: { view: GameView }) {
     setExchanging(null);
     setBlankFor(null);
   }
+  // A tile arranged on a square someone has since played on goes back to the rack.
+  const bumped = stale ? [] : draftsState.filter((d) => view.board[d.row]![d.col]);
+  if (bumped.length > 0) {
+    setDrafts(draftsState.filter((d) => !view.board[d.row]![d.col]));
+    setStatus({ message: `${bumped.length === 1 ? "A tile was" : "Tiles were"} moved back to your rack: that square was just played.` });
+  }
   const order = stale ? freshOrder : orderState;
-  const drafts = stale ? [] : draftsState;
+  const drafts = stale ? [] : draftsState.filter((d) => !view.board[d.row]![d.col]);
   const selected = stale ? null : selectedState;
   const exchanging = stale ? null : exchangingState;
 
@@ -123,7 +134,7 @@ export function GameClient({ view }: { view: GameView }) {
   function drop(src: DragSource, target: DropTarget | null) {
     if (target?.kind === "square") {
       const { row, col } = target;
-      if (!view.isMyTurn || view.board[row]![col] || draftAt(row, col)) return;
+      if (!canArrange || view.board[row]![col] || draftAt(row, col)) return;
       const others = drafts.filter((d) => d.rackIndex !== src.rackIndex);
       const moving = drafts.find((d) => d.rackIndex === src.rackIndex);
       const tile = view.myRack[src.rackIndex]!;
@@ -177,7 +188,7 @@ export function GameClient({ view }: { view: GameView }) {
   }
 
   function onSquare(row: number, col: number) {
-    if (!view.isMyTurn || exchanging) return;
+    if (!canArrange || exchanging) return;
     const draft = draftAt(row, col);
     if (draft) {
       setDrafts(drafts.filter((d) => d !== draft));
@@ -314,13 +325,17 @@ export function GameClient({ view }: { view: GameView }) {
             </div>
           )}
 
-          {view.isMyTurn && !exchanging && (
+          {canArrange && !exchanging && (
             <div className="row wrap">
               <button
-                disabled={busy || !preview || "error" in preview}
+                disabled={busy || !view.isMyTurn || !preview || "error" in preview}
                 onClick={() => run(() => playAction(view.id, placements))}
               >
-                {preview && !("error" in preview) ? `Play ${preview.words[0]!.word} · ${preview.score}` : "Play"}
+                {preview && !("error" in preview)
+                  ? `${view.isMyTurn ? "Play " : ""}${preview.words[0]!.word} · ${preview.score}`
+                  : view.isMyTurn
+                    ? "Play"
+                    : "Not your turn"}
               </button>
               {drafts.length > 0 ? (
                 <button className="secondary" onClick={() => setDrafts([])}>Recall</button>
@@ -332,18 +347,24 @@ export function GameClient({ view }: { view: GameView }) {
                   Shuffle
                 </button>
               )}
-              <button
-                className="secondary"
-                disabled={busy || view.bagCount < MIN_BAG_FOR_EXCHANGE}
-                onClick={() => {
-                  setDrafts([]);
-                  setSelected(null);
-                  setExchanging(new Set());
-                }}
-              >
-                Exchange
-              </button>
-              <button className="secondary" disabled={busy} onClick={() => run(() => passAction(view.id))}>Pass</button>
+              {view.isMyTurn && (
+                <>
+                  <button
+                    className="secondary"
+                    disabled={busy || view.bagCount < MIN_BAG_FOR_EXCHANGE}
+                    onClick={() => {
+                      setDrafts([]);
+                      setSelected(null);
+                      setExchanging(new Set());
+                    }}
+                  >
+                    Exchange
+                  </button>
+                  <button className="secondary" disabled={busy} onClick={() => run(() => passAction(view.id))}>
+                    Pass
+                  </button>
+                </>
+              )}
             </div>
           )}
           {preview && "error" in preview && <p className="hint">{preview.error}</p>}

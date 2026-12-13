@@ -38,7 +38,7 @@ R7: Source code on the GitHub free tier.
 
 R8: The app is called wordslap.
 
-R9: Designed for phones first: it must display and play well on a phone screen (down to 320px wide), and can be installed as a home-screen app. Tiles can be placed by tapping a rack tile then a square, or by dragging; placed tiles can be moved or dragged back, and the rack can be reordered by dragging. A live preview shows the word and score, or why the placement is invalid, before playing.
+R9: Designed for phones first: it must display and play well on a phone screen (down to 320px wide), and can be installed as a home-screen app. Tiles can be placed by tapping a rack tile then a square, or by dragging; placed tiles can be moved or dragged back, and the rack can be reordered by dragging. Players can arrange tiles on the board while waiting for their turn (only playing, exchanging and passing wait for it); if another player plays on a square where a tile was arranged, that tile goes back to the rack. A live preview shows the word and score, or why the placement is invalid, before playing.
 
 R10: TypeScript is the primary language.
 
