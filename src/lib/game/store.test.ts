@@ -9,6 +9,15 @@ import type { Db } from "../db/index.ts";
 import { challenge, pass, play, resign, type GameState } from "./engine.ts";
 import { createGame, expireIfStale, getGameView, getLeaderboard, getPlayerStats, listGames, runGameAction } from "./store.ts";
 import { LAYOUT } from "./board.ts";
+import {
+  agreeToChange,
+  gamesNeedingMyVote,
+  listGameProposals,
+  proposalsTag,
+  proposeChange,
+  rejectChange,
+  revokeChange,
+} from "./proposals.ts";
 
 let db: Db;
 let alice: string;
@@ -171,5 +180,57 @@ describe("store", () => {
     const view = (await getGameView(db, id, alice))!;
     assert.equal(view.status, "finished");
     assert.ok(view.players.some((p) => p.status === "timed_out" && p.placing === 2));
+  });
+
+  test("dictionary changes: everyone in the game must agree; reject cancels; admin revokes", async () => {
+    const id = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob, carol]));
+    const dict = new Set(["CAT", "DOG"]);
+    const isValid = (w: string) => dict.has(w);
+    const tag0 = await proposalsTag(db, id);
+
+    await assert.rejects(proposeChange(db, { gameId: id, userId: alice, word: "cat", action: "add", isValid }), /already in the dictionary/);
+    await assert.rejects(proposeChange(db, { gameId: id, userId: alice, word: "zzq", action: "remove", isValid }), /isn't in/);
+    await assert.rejects(proposeChange(db, { gameId: id, userId: alice, word: "q1", action: "add", isValid }), /letters/);
+
+    const add = await proposeChange(db, { gameId: id, userId: alice, word: "qzx", action: "add", isValid });
+    await assert.rejects(proposeChange(db, { gameId: id, userId: bob, word: "QZX", action: "add", isValid }), /already proposed/);
+    assert.notEqual(await proposalsTag(db, id), tag0, "polling version changes on a proposal");
+
+    let [p] = await listGameProposals(db, id, bob);
+    assert.equal(p!.word, "QZX");
+    assert.equal(p!.approvedAt, null);
+    assert.deepEqual(p!.agreed, ["ALICE"]);
+    assert.equal(p!.needsMyVote, true);
+    assert.ok((await gamesNeedingMyVote(db, bob)).has(id));
+    assert.ok(!(await gamesNeedingMyVote(db, alice)).has(id), "proposer already agreed");
+
+    await agreeToChange(db, add, carol);
+    [p] = await listGameProposals(db, id, bob);
+    assert.equal(p!.approvedAt, null, "still waiting for bob");
+    assert.deepEqual(p!.waitingFor, ["BOB"]);
+    await agreeToChange(db, add, bob);
+    [p] = await listGameProposals(db, id, bob);
+    assert.ok(p!.approvedAt, "agreed by all");
+    assert.ok(!(await gamesNeedingMyVote(db, bob)).has(id));
+    await assert.rejects(agreeToChange(db, add, bob), /already been agreed/);
+
+    // A reject cancels a proposal.
+    const rm = await proposeChange(db, { gameId: id, userId: bob, word: "dog", action: "remove", isValid });
+    await rejectChange(db, rm, carol);
+    assert.equal((await listGameProposals(db, id, alice)).length, 1);
+
+    // Players who resigned no longer vote, and aren't waited for.
+    await db
+      .update(schema.gamePlayers)
+      .set({ status: "resigned" })
+      .where(and(eq(schema.gamePlayers.gameId, id), eq(schema.gamePlayers.userId, carol)));
+    const rm2 = await proposeChange(db, { gameId: id, userId: alice, word: "dog", action: "remove", isValid });
+    await assert.rejects(agreeToChange(db, rm2, carol), /still in this game/);
+    await agreeToChange(db, rm2, bob);
+    assert.ok((await listGameProposals(db, id, alice)).find((x) => x.id === rm2)!.approvedAt, "agreed without carol");
+
+    // Admin revokes.
+    await revokeChange(db, add, alice);
+    assert.ok((await listGameProposals(db, id, alice)).find((x) => x.id === add)!.revokedAt);
   });
 });

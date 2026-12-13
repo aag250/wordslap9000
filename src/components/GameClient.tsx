@@ -12,14 +12,18 @@ import { getDefinition, type Definition, type Sense } from "@/lib/definitions";
 import { MIN_BAG_FOR_EXCHANGE, RACK_SIZE, tilePoints } from "@/lib/game/tiles";
 import {
   acceptEndAction,
+  agreeWordAction,
   challengeAction,
   exchangeAction,
   passAction,
   playAction,
+  proposeWordAction,
+  rejectWordAction,
   rematchAction,
   resignAction,
   type ActionState,
 } from "@/lib/game/actions";
+import type { Proposal } from "@/lib/game/proposals";
 
 const POLL_MS = 5000;
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -46,7 +50,7 @@ function dropTargetAt(x: number, y: number): DropTarget | null {
   return null;
 }
 
-export function GameClient({ view }: { view: GameView }) {
+export function GameClient({ view, proposals, version }: { view: GameView; proposals: Proposal[]; version: string }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [status, setStatus] = useState<ActionState>(undefined);
@@ -221,8 +225,8 @@ export function GameClient({ view }: { view: GameView }) {
 
   return (
     <div className="game">
-      {view.status === "active" && (
-        <AutoRefresh endpoint={`/api/game/${view.id}/version`} version={String(view.moveCount)} intervalMs={POLL_MS} />
+      {(view.status === "active" || proposals.some((p) => !p.approvedAt)) && (
+        <AutoRefresh endpoint={`/api/game/${view.id}/version`} version={version} intervalMs={POLL_MS} />
       )}
       <Scoreboard view={view} />
 
@@ -387,7 +391,11 @@ export function GameClient({ view }: { view: GameView }) {
         {status?.message && <p className="ok">{status.message}</p>}
       </div>
 
-      <LogStrip moves={view.recentMoves} onOpen={() => setLogOpen(true)}>
+      <LogStrip
+        moves={view.recentMoves}
+        onOpen={() => setLogOpen(true)}
+        votes={proposals.filter((p) => p.needsMyVote).length}
+      >
         {view.canChallenge && view.pendingPlay && (
           <>
             <button disabled={busy} onClick={() => run(() => challengeAction(view.id))}>
@@ -413,6 +421,7 @@ export function GameClient({ view }: { view: GameView }) {
             </div>
             <div className="sheet-body">
               <MoveLog moves={view.recentMoves} />
+              <DictionaryChanges gameId={view.id} proposals={proposals} canPropose={me?.status === "active"} />
               {view.status === "active" && me?.status === "active" && (
                 <p>
                   <button
@@ -662,7 +671,17 @@ const NO_TOGGLE: WordToggle = { open: null, toggle: () => {} };
  * One line at the bottom of the game screen: the latest play or move, plus any buttons for it
  * (Challenge, Accept). Tapping the line opens the whole log.
  */
-function LogStrip({ moves, onOpen, children }: { moves: MoveView[]; onOpen: () => void; children?: React.ReactNode }) {
+function LogStrip({
+  moves,
+  onOpen,
+  votes,
+  children,
+}: {
+  moves: MoveView[];
+  onOpen: () => void;
+  votes: number;
+  children?: React.ReactNode;
+}) {
   const latest = moves.find((m) => m.type === "play" && children) ?? moves[0];
   return (
     <div className="log-strip" onClick={onOpen}>
@@ -673,15 +692,104 @@ function LogStrip({ moves, onOpen, children }: { moves: MoveView[]; onOpen: () =
         </span>
       )}
       <button
-        className="secondary log-open"
-        aria-label="Moves"
+        className={votes ? "log-open vote" : "secondary log-open"}
+        aria-label={votes ? `Moves (${votes} dictionary vote${votes === 1 ? "" : "s"} needed)` : "Moves"}
         onClick={(e) => {
           e.stopPropagation();
           onOpen();
         }}
       >
-        {children ? "›" : "Moves ›"}
+        {votes ? "Vote ›" : children ? "›" : "Moves ›"}
       </button>
     </div>
+  );
+}
+
+/** Dictionary changes proposed in this game (O3), with voting, and a form to propose one. */
+function DictionaryChanges({ gameId, proposals, canPropose }: { gameId: string; proposals: Proposal[]; canPropose: boolean }) {
+  const [word, setWord] = useState("");
+  const [status, setStatus] = useState<ActionState>(undefined);
+  const [busy, startTransition] = useTransition();
+  const run = (fn: () => Promise<ActionState>, after?: () => void) =>
+    startTransition(async () => {
+      const result = await fn();
+      setStatus(result);
+      if (!result?.error) after?.();
+    });
+  const verb = (p: Proposal) => (p.action === "add" ? "adding" : "removing");
+
+  return (
+    <section className="dictionary">
+      <h3>Dictionary</h3>
+      {proposals.length > 0 && (
+        <ul className="proposals">
+          {proposals.map((p) => (
+            <li key={p.id} className={p.needsMyVote ? "needs-vote" : ""}>
+              {p.revokedAt ? (
+                <span>
+                  <strong>{p.word}</strong> {p.action === "add" ? "added" : "removed"}, then undone by the admin
+                </span>
+              ) : p.approvedAt ? (
+                <span>
+                  <strong>{p.word}</strong> {p.action === "add" ? "added to" : "removed from"} the dictionary
+                </span>
+              ) : (
+                <>
+                  <span>
+                    {p.proposedBy} proposes {verb(p)} <strong>{p.word}</strong>
+                    <small>
+                      {" "}
+                      · waiting for {p.waitingFor.join(", ")}
+                    </small>
+                  </span>
+                  {p.needsMyVote && (
+                    <span className="row">
+                      <button disabled={busy} onClick={() => run(() => agreeWordAction(p.id))}>
+                        Agree
+                      </button>
+                      <button className="secondary" disabled={busy} onClick={() => run(() => rejectWordAction(p.id))}>
+                        Reject
+                      </button>
+                    </span>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canPropose && (
+        <form className="propose" onSubmit={(e) => e.preventDefault()}>
+          <input
+            value={word}
+            onChange={(e) => setWord(e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase())}
+            placeholder="WORD"
+            aria-label="Word to add or remove"
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={15}
+          />
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy || word.length < 2}
+            onClick={() => run(() => proposeWordAction(gameId, word, "add"), () => setWord(""))}
+          >
+            Propose adding
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy || word.length < 2}
+            onClick={() => run(() => proposeWordAction(gameId, word, "remove"), () => setWord(""))}
+          >
+            Propose removing
+          </button>
+        </form>
+      )}
+      {canPropose && <p className="hint">Every player in this game must agree. Agreed changes apply in all games.</p>}
+      {status?.error && <p className="error">{status.error}</p>}
+      {status?.message && <p className="ok">{status.message}</p>}
+    </section>
   );
 }

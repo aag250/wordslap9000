@@ -7,12 +7,13 @@ import { db } from "@/lib/db";
 import { friendships, users } from "@/lib/db/schema";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { homeVersion, listGames } from "@/lib/game/store";
+import { gamesNeedingMyVote } from "@/lib/game/proposals";
 
 export default async function Home() {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
 
-  const [games, version, everyone, friendRows] = await Promise.all([
+  const [games, version, everyone, friendRows, voteNeeded] = await Promise.all([
     listGames(db(), me.id),
     homeVersion(db(), me.id),
     db()
@@ -21,6 +22,7 @@ export default async function Home() {
       .where(ne(users.id, me.id))
       .orderBy(asc(users.username)),
     db().select({ id: friendships.friendId }).from(friendships).where(eq(friendships.userId, me.id)),
+    gamesNeedingMyVote(db(), me.id),
   ]);
   const friendIds = new Set(friendRows.map((f) => f.id));
   const players = everyone.map((u) => ({ ...u, isFriend: friendIds.has(u.id) }));
@@ -46,6 +48,7 @@ export default async function Home() {
                     .join(", ")}
                 </span>
                 <span className="game-meta">
+                  {voteNeeded.has(g.id) && <strong className="vote-needed">vote needed · </strong>}
                   {g.isMyTurn ? "Your turn" : `${g.players.find((p) => p.isTurn)?.displayName ?? "?"}'s turn`} ·{" "}
                   {g.players.map((p) => p.score).join("–")}
                 </span>
@@ -54,7 +57,7 @@ export default async function Home() {
           ))}
         </ul>
         {finished.length > 0 && (
-          <details>
+          <details open={finished.some((g) => voteNeeded.has(g.id))}>
             <summary>Finished games</summary>
             <ul className="game-list">
               {finished.map((g) => {
@@ -69,6 +72,7 @@ export default async function Home() {
                           .join(", ")}
                       </span>
                       <span className="game-meta">
+                        {voteNeeded.has(g.id) && <strong className="vote-needed">vote needed · </strong>}
                         {mine?.placing !== 1 ? "Lost" : g.players.filter((p) => p.placing === 1).length > 1 ? "Tied" : "Won"} · {g.players.map((p) => p.score).join("–")}
                       </span>
                     </Link>

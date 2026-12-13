@@ -281,3 +281,16 @@ button.star:not(.on) { color: #b9b3a3; }
 dl.stats { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; margin: 0; }
 dl.stats dt { color: var(--muted); }
 dl.stats dd { margin: 0; text-align: right; font-weight: 600; }
+
+/* ---------- dictionary changes (O3) ---------- */
+.dictionary { border-top: 1px solid #e4e0d6; margin-top: 0.8rem; padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.dictionary h3 { margin: 0; font-size: 1rem; }
+.proposals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.9rem; }
+.proposals li { display: flex; flex-direction: column; gap: 0.3rem; }
+.proposals li.needs-vote { background: #fff4d6; border-radius: 8px; padding: 0.4rem 0.5rem; }
+.proposals button { padding: 0.4rem 0.8rem; }
+.propose { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.propose input { flex: 1 1 7rem; min-width: 0; text-transform: uppercase; letter-spacing: 0.05em; }
+.propose button { padding: 0.5rem 0.7rem; }
+.log-strip .log-open.vote { background: #b8860b; color: #fff; }
+.vote-needed { color: #8a6100; }

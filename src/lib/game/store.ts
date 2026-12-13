@@ -10,6 +10,7 @@ import type { Db } from "../db/index.ts";
 import { gamePlayers, games, moves, users, type BoardState, type Placement, type Tile } from "../db/schema.ts";
 import { TURN_TIMEOUT_DAYS } from "../config.ts";
 import { LAYOUT, randomLayout, type Layout, type Premium } from "./board.ts";
+import { gamesNeedingMyVote } from "./proposals.ts";
 import { computeStats, leaderboard, type LeaderboardRow, type PlayerStats, type StatsGame } from "./stats.ts";
 import {
   GameError,
@@ -350,14 +351,22 @@ export async function listGames(db: Db, userId: string): Promise<GameSummary[]> 
  * is created, moves on, or ends; the home page polls it to know when to refresh.
  */
 export async function homeVersion(db: Db, userId: string): Promise<string> {
-  const rows = await db
-    .select({ id: games.id, moveCount: games.moveCount, status: games.status })
-    .from(gamePlayers)
-    .innerJoin(games, eq(games.id, gamePlayers.gameId))
-    .where(eq(gamePlayers.userId, userId))
-    .orderBy(games.id);
-  const text = rows.map((r) => `${r.id}:${r.moveCount}:${r.status}`).join(",");
+  const [rows, votes] = await Promise.all([
+    db
+      .select({ id: games.id, moveCount: games.moveCount, status: games.status })
+      .from(gamePlayers)
+      .innerJoin(games, eq(games.id, gamePlayers.gameId))
+      .where(eq(gamePlayers.userId, userId))
+      .orderBy(games.id),
+    gamesNeedingMyVote(db, userId),
+  ]);
+  const text = rows.map((r) => `${r.id}:${r.moveCount}:${r.status}:${votes.has(r.id) ? "v" : ""}`).join(",");
   return createHash("sha1").update(text).digest("base64url").slice(0, 16);
+}
+
+/** The game screen's polling version: changes on every move, proposal and vote. */
+export function gameVersion(moveCount: number, proposalsTag: string): string {
+  return proposalsTag ? `${moveCount}:${proposalsTag}` : String(moveCount);
 }
 
 /** How many active games the user is in, other than `exceptGameId`. */

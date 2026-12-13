@@ -11,6 +11,7 @@ import { friendships, games, users } from "@/lib/db/schema";
 import { loadWordChecker } from "./dictionary";
 import { GameError, acceptEnd, challenge, exchange, pass, play, resign, type ActionResult, type GameState } from "./engine";
 import { createGame, gamePlayerIds, otherActiveGameCount, runGameAction } from "./store";
+import { agreeToChange, proposeChange, rejectChange, revokeChange, type ChangeAction } from "./proposals";
 
 export type ActionState = { error?: string; message?: string; goHome?: boolean } | undefined;
 
@@ -132,4 +133,47 @@ export async function removeFriendAction(friendId: string): Promise<void> {
   const me = await requireUser();
   await db().delete(friendships).where(and(eq(friendships.userId, me.id), eq(friendships.friendId, friendId)));
   revalidatePath("/");
+}
+
+// ---------------------------------------------------------------- dictionary changes (O3)
+
+async function dictionaryAction(fn: (meId: string) => Promise<string | void>, message?: string): Promise<ActionState> {
+  const me = await requireUser();
+  try {
+    const gameId = await fn(me.id);
+    if (gameId) revalidatePath(`/game/${gameId}`);
+    revalidatePath("/");
+    return message ? { message } : undefined;
+  } catch (e) {
+    if (e instanceof GameError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** Proposes adding a word to, or removing one from, the dictionary, from a game (O3). */
+export async function proposeWordAction(gameId: string, word: string, action: ChangeAction): Promise<ActionState> {
+  if (!z.uuid().safeParse(gameId).success || (action !== "add" && action !== "remove")) return { error: "Game not found." };
+  return dictionaryAction(async (meId) => {
+    const isValid = await loadWordChecker(db());
+    await proposeChange(db(), { gameId, userId: meId, word, action, isValid });
+    return gameId;
+  }, `Proposed ${action === "add" ? "adding" : "removing"} ${word.trim().toUpperCase()}.`);
+}
+
+export async function agreeWordAction(overrideId: string): Promise<ActionState> {
+  if (!z.uuid().safeParse(overrideId).success) return { error: "That proposal no longer exists." };
+  return dictionaryAction((meId) => agreeToChange(db(), overrideId, meId));
+}
+
+export async function rejectWordAction(overrideId: string): Promise<ActionState> {
+  if (!z.uuid().safeParse(overrideId).success) return { error: "That proposal no longer exists." };
+  return dictionaryAction((meId) => rejectChange(db(), overrideId, meId));
+}
+
+/** Admin only: undoes an agreed dictionary change. */
+export async function revokeWordAction(overrideId: string): Promise<void> {
+  const me = await requireUser();
+  if (!me.isAdmin || !z.uuid().safeParse(overrideId).success) return;
+  await revokeChange(db(), overrideId, me.id);
+  revalidatePath("/admin");
 }

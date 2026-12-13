@@ -3,7 +3,8 @@ import { GameClient } from "@/components/GameClient";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db, withTransaction } from "@/lib/db";
 import { loadWordChecker } from "@/lib/game/dictionary";
-import { expireIfStale, getGameView } from "@/lib/game/store";
+import { listGameProposals, proposalsTag } from "@/lib/game/proposals";
+import { expireIfStale, gameVersion, getGameView } from "@/lib/game/store";
 
 export default async function GamePage({ params }: { params: Promise<{ id: string }> }) {
   const me = await getCurrentUser();
@@ -18,5 +19,6 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
     await withTransaction((tx) => expireIfStale(tx, id));
     view = (await getGameView(db(), id, me.id, isValid))!;
   }
-  return <GameClient view={view} />;
+  const [proposals, tag] = await Promise.all([listGameProposals(db(), id, me.id), proposalsTag(db(), id)]);
+  return <GameClient view={view} proposals={proposals} version={gameVersion(view.moveCount, tag)} />;
 }
