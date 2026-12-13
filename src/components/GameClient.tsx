@@ -454,12 +454,15 @@ function Scoreboard({ view }: { view: GameView }) {
   );
 }
 
-function describe(m: MoveView): ReactNode {
+/** Which word's definition is open in a log line, and how to toggle it. */
+type WordToggle = { open: string | null; toggle: (word: string) => void };
+
+function describe(m: MoveView, t: WordToggle): ReactNode {
   switch (m.type) {
     case "play":
       return (
         <>
-          {m.displayName} played <Words words={m.words ?? []} /> for {m.score}
+          {m.displayName} played <Words words={m.words ?? []} t={t} /> for {m.score}
           {m.usedAllTiles ? " (all 7 tiles!)" : ""}
         </>
       );
@@ -470,7 +473,8 @@ function describe(m: MoveView): ReactNode {
     case "challenge_won":
       return (
         <>
-          {m.displayName} challenged: <Words words={(m.invalidWords ?? []).map((word) => ({ word, score: 0, valid: false }))} /> not
+          {m.displayName} challenged:{" "}
+          <Words words={(m.invalidWords ?? []).map((word) => ({ word, score: 0, valid: false }))} t={t} /> not
           allowed, play taken back
         </>
       );
@@ -488,30 +492,38 @@ function describe(m: MoveView): ReactNode {
 }
 
 /** Words in the log: green (valid, tap for its definition), red (not in the dictionary), or plain (still challengeable). */
-function Words({ words }: { words: LoggedWord[] }) {
+function Words({ words, t }: { words: LoggedWord[]; t: WordToggle }) {
   return (
     <>
       {words.map((w, i) => (
         <span key={i}>
           {i > 0 && ", "}
-          <Word word={w} />
+          <Word word={w} t={t} />
         </span>
       ))}
     </>
   );
 }
 
-function Word({ word }: { word: LoggedWord }) {
-  const [open, setOpen] = useState(false);
+function Word({ word, t }: { word: LoggedWord; t: WordToggle }) {
   if (word.valid === undefined) return <span className="word">{word.word}</span>;
   if (!word.valid) return <span className="word bad" title="Not in the dictionary">{word.word}</span>;
   return (
-    <>
-      <button className="word good" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {word.word}
-      </button>
-      {open && <DefinitionPanel word={word.word} onClose={() => setOpen(false)} />}
-    </>
+    <button className="word good" aria-expanded={t.open === word.word} onClick={() => t.toggle(word.word)}>
+      {word.word}
+    </button>
+  );
+}
+
+/** One log line; a tapped word's definition opens below the whole line. */
+function MoveLine({ move }: { move: MoveView }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const t: WordToggle = { open, toggle: (w) => setOpen(open === w ? null : w) };
+  return (
+    <li>
+      {describe(move, t)}
+      {open && <DefinitionPanel key={open} word={open} onClose={() => setOpen(null)} />}
+    </li>
   );
 }
 
@@ -581,7 +593,7 @@ function MoveLog({ moves }: { moves: MoveView[] }) {
       <summary>Moves</summary>
       <ul className="move-log">
         {moves.map((m) => (
-          <li key={m.seq}>{describe(m)}</li>
+          <MoveLine key={m.seq} move={m} />
         ))}
       </ul>
     </details>
