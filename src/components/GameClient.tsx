@@ -51,19 +51,29 @@ export function GameClient({ view }: { view: GameView }) {
   const [busy, startTransition] = useTransition();
   const [status, setStatus] = useState<ActionState>(undefined);
 
-  // Local, unsaved state. Reset whenever the game moves on.
-  const [order, setOrder] = useState<number[]>(() => view.myRack.map((_, i) => i));
-  const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [exchanging, setExchanging] = useState<Set<number> | null>(null);
+  // Local, unsaved state, which refers to rack tiles by index. It's reset whenever the game moves on
+  // or the rack changes, during render: stale indices must never be used (the rack can shrink).
+  const freshOrder = view.myRack.map((_, i) => i);
+  const rackKey = `${view.moveCount}:${view.myRack.map((t) => t.letter).join("")}`;
+  const [seenRackKey, setSeenRackKey] = useState(rackKey);
+  const [orderState, setOrder] = useState<number[]>(freshOrder);
+  const [draftsState, setDrafts] = useState<Draft[]>([]);
+  const [selectedState, setSelected] = useState<number | null>(null);
+  const [exchangingState, setExchanging] = useState<Set<number> | null>(null);
   const [blankFor, setBlankFor] = useState<{ row: number; col: number; rackIndex: number } | null>(null);
-
-  useEffect(() => {
-    setOrder(view.myRack.map((_, i) => i));
+  const stale = seenRackKey !== rackKey;
+  if (stale) {
+    setSeenRackKey(rackKey);
+    setOrder(freshOrder);
     setDrafts([]);
     setSelected(null);
     setExchanging(null);
-  }, [view.moveCount, view.myRack]);
+    setBlankFor(null);
+  }
+  const order = stale ? freshOrder : orderState;
+  const drafts = stale ? [] : draftsState;
+  const selected = stale ? null : selectedState;
+  const exchanging = stale ? null : exchangingState;
 
   // Drag and drop (pointer events, so it works with touch as well as a mouse).
   const [ghost, setGhost] = useState<{ tile: Tile; x: number; y: number } | null>(null);
