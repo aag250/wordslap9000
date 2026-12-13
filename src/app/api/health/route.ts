@@ -8,8 +8,10 @@ export async function GET() {
   const hasDatabaseUrl = Boolean(process.env.DATABASE_URL);
   if (!hasDatabaseUrl) return Response.json({ ok: false, hasDatabaseUrl }, { status: 503 });
   try {
-    const result = await db().execute(sql`select to_regclass('public.users') is not null as migrated`);
-    const migrated = Boolean((result.rows[0] as { migrated?: boolean } | undefined)?.migrated);
+    const result = (await db().execute(sql`select to_regclass('public.users') is not null as migrated`)) as {
+      rows: { migrated?: boolean }[];
+    };
+    const migrated = Boolean(result.rows[0]?.migrated);
     return Response.json({ ok: migrated, hasDatabaseUrl, migrated }, { status: migrated ? 200 : 503 });
   } catch (e) {
     const code = (e as { code?: string }).code ?? (e as Error).name;

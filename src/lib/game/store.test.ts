@@ -1,0 +1,94 @@
+import { before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { and, eq } from "drizzle-orm";
+import * as schema from "../db/schema.ts";
+import type { Db } from "../db/index.ts";
+import { challenge, pass, play, type GameState } from "./engine.ts";
+import { createGame, expireIfStale, getGameView, listGames, runGameAction } from "./store.ts";
+
+let db: Db;
+let alice: string;
+let bob: string;
+let carol: string;
+
+before(async () => {
+  const pg = drizzle(new PGlite(), { schema });
+  await migrate(pg, { migrationsFolder: "./drizzle" });
+  db = pg as unknown as Db;
+  const rows = await db
+    .insert(schema.users)
+    .values(["alice", "bob", "carol"].map((u) => ({ username: u, displayName: u.toUpperCase(), passwordHash: "x" })))
+    .returning({ id: schema.users.id });
+  [alice, bob, carol] = rows.map((r) => r.id) as [string, string, string];
+});
+
+/** Rigs the racks so the test knows what each player holds. */
+async function setRack(gameId: string, userId: string, letters: string) {
+  await db
+    .update(schema.gamePlayers)
+    .set({ rack: [...letters].map((letter) => ({ letter, blank: false })) })
+    .where(and(eq(schema.gamePlayers.gameId, gameId), eq(schema.gamePlayers.userId, userId)));
+}
+
+/** Runs an action as whoever's turn it is, inside a transaction. */
+const as = (gameId: string, userId: string, fn: (s: GameState, seat: number) => ReturnType<typeof pass>) =>
+  db.transaction((tx) => runGameAction(tx as unknown as Db, gameId, userId, fn));
+
+describe("store", () => {
+  test("create, play, challenge, and views hide other racks", async () => {
+    const id = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob]));
+    let view = (await getGameView(db, id, alice))!;
+    assert.equal(view.players.length, 2);
+    assert.equal(view.myRack.length, 7);
+    assert.equal(view.bagCount, 86);
+    assert.ok(view.players.every((p) => !("rack" in p)));
+
+    const first = view.players[view.turnSeat]!.userId;
+    const second = first === alice ? bob : alice;
+    await setRack(id, first, "CXTAAAA");
+    await as(id, first, (s, seat) =>
+      play(s, seat, [..."CXT"].map((letter, i) => ({ row: 7, col: 6 + i, letter, blank: false }))),
+    );
+
+    view = (await getGameView(db, id, second))!;
+    assert.equal(view.canChallenge, true);
+    assert.equal(view.isMyTurn, true);
+    assert.equal(view.board[7]![7]?.letter, "X");
+
+    await as(id, second, (s, seat) => challenge(s, seat, (w) => w !== "CXT"));
+    view = (await getGameView(db, id, first))!;
+    assert.equal(view.board[7]![7], null);
+    assert.equal(view.players.find((p) => p.userId === first)!.score, 0);
+    assert.deepEqual(view.recentMoves.map((m) => m.type), ["challenge_won", "play"]);
+    assert.deepEqual(view.recentMoves[0]!.invalidWords, ["CXT"]);
+    assert.equal(view.moveCount, 2);
+  });
+
+  test("out-of-turn actions are rejected and nothing is saved", async () => {
+    const id = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob, carol]));
+    const view = (await getGameView(db, id, alice))!;
+    const notOnTurn = view.players.find((p) => p.seat !== view.turnSeat)!.userId;
+    await assert.rejects(as(id, notOnTurn, (s, seat) => pass(s, seat)), /not your turn/);
+    assert.equal((await getGameView(db, id, alice))!.moveCount, 0);
+  });
+
+  test("listGames puts games where it's your turn first", async () => {
+    const games = await listGames(db, alice);
+    assert.ok(games.length >= 2);
+    const firstNotMine = games.findIndex((g) => !g.isMyTurn);
+    assert.ok(games.slice(firstNotMine).every((g) => !g.isMyTurn), "your-turn games come first");
+  });
+
+  test("a player who hasn't moved for 14 days is timed out", async () => {
+    const id = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob]));
+    const later = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+    assert.equal(await db.transaction((tx) => expireIfStale(tx as unknown as Db, id, new Date())), false);
+    assert.equal(await db.transaction((tx) => expireIfStale(tx as unknown as Db, id, later)), true);
+    const view = (await getGameView(db, id, alice))!;
+    assert.equal(view.status, "finished");
+    assert.ok(view.players.some((p) => p.status === "timed_out" && p.placing === 2));
+  });
+});

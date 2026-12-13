@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { PendingPlay, WordScore } from "../game/engine.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -90,7 +91,9 @@ export const games = pgTable(
     turnSeat: integer("turn_seat").notNull().default(0),
     consecutiveScoreless: integer("consecutive_scoreless").notNull().default(0),
     /** The most recent play, which may still be challenged until the next player moves. */
-    challengeableMoveId: uuid("challengeable_move_id"),
+    pendingPlay: jsonb("pending_play").$type<PendingPlay>(),
+    /** Number of moves recorded; the next move's seq is moveCount + 1. */
+    moveCount: integer("move_count").notNull().default(0),
     lastMoveAt: timestamp("last_move_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -141,12 +144,12 @@ export const moves = pgTable(
     type: moveType("type").notNull(),
     placements: jsonb("placements").$type<Placement[]>(),
     /** Every word formed by a play, with its score. */
-    words: jsonb("words").$type<{ word: string; score: number }[]>(),
+    words: jsonb("words").$type<WordScore[]>(),
     /** Points gained (or lost, if negative) by this move. */
     score: integer("score").notNull().default(0),
     usedAllTiles: boolean("used_all_tiles").notNull().default(false),
-    /** For challenges: the move that was challenged. */
-    targetMoveId: uuid("target_move_id"),
+    /** For challenges: seq of the move that was challenged. */
+    targetSeq: integer("target_seq"),
     /** For challenges: the words that were not in the dictionary. */
     invalidWords: jsonb("invalid_words").$type<string[]>(),
     /** For exchanges: how many tiles were swapped. */

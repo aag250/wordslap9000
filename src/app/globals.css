@@ -56,3 +56,97 @@ button.link { background: none; padding: 0; font-weight: 400; text-decoration: u
 .error { color: var(--error); margin: 0; }
 .ok { color: var(--ok); margin: 0; }
 small { color: var(--muted); font-weight: 400; }
+
+/* ---------- shared bits ---------- */
+.row { display: flex; gap: 0.5rem; align-items: center; }
+.row input { flex: 1; }
+.wrap { flex-wrap: wrap; }
+button.secondary { background: #e4e0d6; color: var(--fg); }
+button.danger, .danger { color: var(--error); }
+.hint { color: var(--muted); margin: 0; font-size: 0.9rem; }
+.check { flex-direction: row; align-items: center; font-weight: 400; gap: 0.5rem; }
+fieldset { border: 1px solid #ddd; border-radius: 8px; display: flex; flex-direction: column; gap: 0.4rem; }
+
+/* ---------- home ---------- */
+.game-list, .friend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.game-link {
+  display: flex; justify-content: space-between; gap: 0.5rem;
+  padding: 0.7rem 0.8rem; border-radius: 8px; background: #f6f4ef; text-decoration: none; color: var(--fg);
+}
+.game-link.my-turn { background: #dcefe4; font-weight: 600; }
+.game-meta { color: var(--muted); white-space: nowrap; }
+.friend-list li { display: flex; justify-content: space-between; align-items: center; }
+
+/* ---------- game ---------- */
+main:has(.game) { padding: 0.5rem; max-width: 36rem; }
+
+.scoreboard { display: flex; gap: 0.4rem; }
+.score {
+  flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0;
+  background: var(--card); border-radius: 8px; padding: 0.35rem; border: 2px solid transparent;
+}
+.score.on-turn { border-color: var(--accent); }
+.score.out { opacity: 0.5; }
+.score .name { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.score strong { font-size: 1.3rem; }
+.score small { font-size: 0.7rem; }
+
+.board {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  gap: 1px;
+  background: #c9c2b0;
+  border: 1px solid #c9c2b0;
+  border-radius: 4px;
+  width: 100%;
+  touch-action: manipulation;
+}
+.sq {
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 0;
+  background: #ebe6d9;
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.6cqi;
+  font-weight: 700;
+  min-width: 0;
+}
+.sq.p-TW { background: #c2453a; }
+.sq.p-DW { background: #e79a8f; }
+.sq.p-TL { background: #2f6fa8; }
+.sq.p-DL { background: #9cc3e2; }
+.sq.center { color: #7a2a22; font-size: 4cqi; }
+.sq.filled, .sq.draft { background: transparent; }
+.premium { opacity: 0.9; }
+
+.tile {
+  position: relative;
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  background: #f3d58a; color: #2b2112;
+  border-radius: 3px;
+  font-size: 4.2cqi; font-weight: 800;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.15);
+}
+.tile sub { position: absolute; right: 8%; bottom: 4%; font-size: 1.9cqi; font-weight: 600; }
+.tile.blank { color: #8a5a00; }
+.sq.draft .tile { background: #ffe9a8; outline: 2px solid var(--accent); outline-offset: -2px; }
+.sq.last .tile { background: #f7c95e; }
+
+.turn-line { margin: 0; text-align: center; color: var(--muted); }
+
+.rack { container-type: inline-size; display: flex; gap: 2%; justify-content: center; }
+.rack-tile, .rack-slot { width: 12%; aspect-ratio: 1; padding: 0; background: none; }
+.rack-slot { border: 2px dashed #d5cfbf; border-radius: 6px; }
+.rack-tile .tile { font-size: 7cqi; border-radius: 6px; }
+.rack-tile .tile sub { font-size: 3cqi; }
+.rack-tile.selected .tile { transform: translateY(-15%); outline: 3px solid var(--accent); }
+
+.move-log { margin: 0.5rem 0 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
+
+.overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 0.4); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 10; }
+.letter-picker { width: min(100%, 24rem); }
+.letters { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; }
+.letters button { padding: 0.6rem 0; }
