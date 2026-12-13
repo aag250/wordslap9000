@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import type { Placement, Tile } from "@/lib/db/schema";
 import { BOARD_SIZE, CENTER, LAYOUT } from "@/lib/game/board";
 import { analyzePlay, GameError } from "@/lib/game/engine";
-import type { GameView, MoveView } from "@/lib/game/store";
+import type { GameView, LoggedWord, MoveView } from "@/lib/game/store";
+import { getDefinition, type Definition, type Sense } from "@/lib/definitions";
 import { MIN_BAG_FOR_EXCHANGE, tilePoints } from "@/lib/game/tiles";
 import {
   acceptEndAction,
@@ -443,16 +444,26 @@ function Scoreboard({ view }: { view: GameView }) {
   );
 }
 
-function describe(m: MoveView): string {
+function describe(m: MoveView): ReactNode {
   switch (m.type) {
     case "play":
-      return `${m.displayName} played ${m.words?.map((w) => w.word).join(", ")} for ${m.score}${m.usedAllTiles ? " (all 7 tiles!)" : ""}`;
+      return (
+        <>
+          {m.displayName} played <Words words={m.words ?? []} /> for {m.score}
+          {m.usedAllTiles ? " (all 7 tiles!)" : ""}
+        </>
+      );
     case "exchange":
       return `${m.displayName} exchanged ${m.exchangedCount} tile${m.exchangedCount === 1 ? "" : "s"}`;
     case "pass":
       return `${m.displayName} passed`;
     case "challenge_won":
-      return `${m.displayName} challenged: ${m.invalidWords?.join(", ")} not allowed, play taken back`;
+      return (
+        <>
+          {m.displayName} challenged: <Words words={(m.invalidWords ?? []).map((word) => ({ word, score: 0, valid: false }))} /> not
+          allowed, play taken back
+        </>
+      );
     case "challenge_lost":
       return `${m.displayName} challenged and was wrong: loses a turn`;
     case "skipped":
@@ -464,6 +475,93 @@ function describe(m: MoveView): string {
     case "end_adjustment":
       return `${m.displayName} ${m.score >= 0 ? "+" : ""}${m.score} for tiles left at the end`;
   }
+}
+
+/** Words in the log: green (valid, tap for its definition), red (not in the dictionary), or plain (still challengeable). */
+function Words({ words }: { words: LoggedWord[] }) {
+  return (
+    <>
+      {words.map((w, i) => (
+        <span key={i}>
+          {i > 0 && ", "}
+          <Word word={w} />
+        </span>
+      ))}
+    </>
+  );
+}
+
+function Word({ word }: { word: LoggedWord }) {
+  const [open, setOpen] = useState(false);
+  if (word.valid === undefined) return <span className="word">{word.word}</span>;
+  if (!word.valid) return <span className="word bad" title="Not in the dictionary">{word.word}</span>;
+  return (
+    <>
+      <button className="word good" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {word.word}
+      </button>
+      {open && <DefinitionPanel word={word.word} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function DefinitionPanel({ word, onClose }: { word: string; onClose: () => void }) {
+  const [state, setState] = useState<{ status: "loading" } | { status: "done"; def: Definition | null } | { status: "error" }>({
+    status: "loading",
+  });
+  useEffect(() => {
+    let cancelled = false;
+    getDefinition(word).then(
+      (def) => !cancelled && setState({ status: "done", def }),
+      () => !cancelled && setState({ status: "error" }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [word]);
+
+  return (
+    <span className="definition" role="region" aria-label={`Definition of ${word}`}>
+      <button className="link close" onClick={onClose} aria-label="Close definition">
+        ×
+      </button>
+      {state.status === "loading" && <span className="hint">Looking up {word}…</span>}
+      {state.status === "error" && <span className="hint">Couldn&apos;t reach Wiktionary. Try again later.</span>}
+      {state.status === "done" && !state.def && <span className="hint">No definition found for {word}.</span>}
+      {state.status === "done" && state.def && (
+        <>
+          <Senses word={state.def.word} senses={state.def.senses} />
+          {state.def.base && <Senses word={state.def.base.word} senses={state.def.base.senses} />}
+          <a
+            className="source"
+            href={`https://en.wiktionary.org/wiki/${encodeURIComponent(word.toLowerCase())}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Wiktionary
+          </a>
+        </>
+      )}
+    </span>
+  );
+}
+
+function Senses({ word, senses }: { word: string; senses: Sense[] }) {
+  return (
+    <span className="senses">
+      <strong>{word.toLowerCase()}</strong>
+      {senses.map((s, i) => (
+        <span key={i} className="sense">
+          <em>{s.partOfSpeech.toLowerCase()}</em>
+          <ol>
+            {s.definitions.map((d, j) => (
+              <li key={j}>{d}</li>
+            ))}
+          </ol>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function MoveLog({ moves }: { moves: MoveView[] }) {

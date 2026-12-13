@@ -167,3 +167,20 @@ main:has(.game) { padding: 0.5rem; max-width: 36rem; }
 }
 .drag-ghost .tile { font-size: 55cqi; border-radius: 6px; }
 .drag-ghost .tile sub { font-size: 22cqi; }
+
+/* ---------- move log words and definitions ---------- */
+.word { font-weight: 700; letter-spacing: 0.02em; }
+.word.bad { color: var(--error); text-decoration: line-through; text-decoration-thickness: 1px; }
+button.word.good {
+  background: none; padding: 0; border-radius: 0; color: var(--ok);
+  font: inherit; font-weight: 700; text-decoration: underline dotted; text-underline-offset: 3px;
+}
+.definition {
+  display: block; position: relative; margin: 0.4rem 0 0.2rem;
+  padding: 0.6rem 2rem 0.6rem 0.75rem; background: #eef6f0; border-radius: 8px; font-size: 0.9rem;
+}
+.definition .close { position: absolute; top: 0.2rem; right: 0.5rem; font-size: 1.3rem; text-decoration: none; color: var(--muted); }
+.senses { display: block; margin-bottom: 0.4rem; }
+.sense { display: block; margin-top: 0.2rem; }
+.sense ol { margin: 0.1rem 0 0; padding-left: 1.2rem; }
+.definition .source { font-size: 0.8rem; color: var(--muted); }

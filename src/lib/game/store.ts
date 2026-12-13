@@ -9,7 +9,16 @@ import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { gamePlayers, games, moves, users, type BoardState, type Placement, type Tile } from "../db/schema.ts";
 import { TURN_TIMEOUT_DAYS } from "../config.ts";
-import { GameError, newGame, resign, type ActionResult, type GameState, type MoveRecord, type PendingPlay } from "./engine.ts";
+import {
+  GameError,
+  newGame,
+  resign,
+  type ActionResult,
+  type GameState,
+  type MoveRecord,
+  type PendingPlay,
+  type WordScore,
+} from "./engine.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -150,7 +159,18 @@ export type PlayerView = {
   skipNextTurn: boolean;
 };
 
-export type MoveView = Omit<MoveRecord, "seat"> & { seat: number; displayName: string; createdAt: string };
+/**
+ * A word in the move log. `valid` is set once the play can no longer be challenged:
+ * true if the dictionary (with agreed changes) accepts it. Unset while the play is still challengeable.
+ */
+export type LoggedWord = WordScore & { valid?: boolean };
+
+export type MoveView = Omit<MoveRecord, "seat" | "words"> & {
+  seat: number;
+  displayName: string;
+  createdAt: string;
+  words?: LoggedWord[];
+};
 
 export type GameView = {
   id: string;
@@ -175,8 +195,16 @@ export type GameView = {
   moveCount: number;
 };
 
-/** The game as the given user may see it: other players' racks and the bag's contents stay hidden. */
-export async function getGameView(db: Db, gameId: string, viewerId: string): Promise<GameView | null> {
+/**
+ * The game as the given user may see it: other players' racks and the bag's contents stay hidden.
+ * With `isValid`, words in plays that can no longer be challenged are marked valid or invalid.
+ */
+export async function getGameView(
+  db: Db,
+  gameId: string,
+  viewerId: string,
+  isValid?: (word: string) => boolean,
+): Promise<GameView | null> {
   const [game] = await db.select().from(games).where(eq(games.id, gameId));
   if (!game) return null;
   const players = await db
@@ -228,7 +256,9 @@ export async function getGameView(db: Db, gameId: string, viewerId: string): Pro
       seat: seatByUser.get(move.userId) ?? -1,
       type: move.type,
       placements: move.placements ?? undefined,
-      words: move.words ?? undefined,
+      words: move.words?.map((w) =>
+        isValid && move.seq !== pending?.moveSeq ? { ...w, valid: isValid(w.word) } : { ...w },
+      ),
       score: move.score,
       usedAllTiles: move.usedAllTiles,
       targetSeq: move.targetSeq ?? undefined,

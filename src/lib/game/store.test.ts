@@ -67,6 +67,32 @@ describe("store", () => {
     assert.equal(view.moveCount, 2);
   });
 
+  test("words are only marked valid or invalid once the play can't be challenged", async () => {
+    const id = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob]));
+    const start = (await getGameView(db, id, alice))!;
+    const first = start.players[start.turnSeat]!.userId;
+    const second = first === alice ? bob : alice;
+    const isValid = (w: string) => w === "CAT";
+    await setRack(id, first, "CATAAAA");
+    await as(id, first, (s, seat) =>
+      play(s, seat, [..."CAT"].map((letter, i) => ({ row: 7, col: 6 + i, letter, blank: false }))),
+    );
+    let view = (await getGameView(db, id, second, isValid))!;
+    assert.equal(view.recentMoves[0]!.words![0]!.valid, undefined, "hidden while challengeable");
+
+    await as(id, second, (s, seat) => pass(s, seat));
+    view = (await getGameView(db, id, second, isValid))!;
+    assert.equal(view.recentMoves.find((m) => m.type === "play")!.words![0]!.valid, true);
+
+    // A bogus word, once the window passes, shows as invalid.
+    await setRack(id, first, "SAAAAAA");
+    await as(id, first, (s, seat) => play(s, seat, [{ row: 7, col: 9, letter: "S", blank: false }]));
+    await as(id, second, (s, seat) => pass(s, seat));
+    view = (await getGameView(db, id, first, isValid))!;
+    const cats = view.recentMoves.find((m) => m.type === "play" && m.words?.[0]?.word === "CATS")!;
+    assert.equal(cats.words![0]!.valid, false);
+  });
+
   test("out-of-turn actions are rejected and nothing is saved", async () => {
     const id = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob, carol]));
     const view = (await getGameView(db, id, alice))!;
