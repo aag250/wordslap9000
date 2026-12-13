@@ -7,7 +7,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@/lib/config";
 import { db, withTransaction } from "@/lib/db";
-import { friendships, users } from "@/lib/db/schema";
+import { friendships, games, users } from "@/lib/db/schema";
 import { loadWordChecker } from "./dictionary";
 import { GameError, acceptEnd, challenge, exchange, pass, play, resign, type ActionResult, type GameState } from "./engine";
 import { createGame, gamePlayerIds, otherActiveGameCount, runGameAction } from "./store";
@@ -99,7 +99,8 @@ export async function newGameAction(_prev: ActionState, form: FormData): Promise
   const known = await db().select({ id: users.id }).from(users).where(inArray(users.id, others));
   if (known.length !== others.length) return { error: "Unknown player." };
 
-  const gameId = await withTransaction((tx) => createGame(tx, me.id, others));
+  const randomBoard = form.get("board") === "random";
+  const gameId = await withTransaction((tx) => createGame(tx, me.id, others, { randomBoard }));
   redirect(`/game/${gameId}`);
 }
 
@@ -108,7 +109,11 @@ export async function rematchAction(gameId: string): Promise<void> {
   const me = await requireUser();
   const players = await gamePlayerIds(db(), gameId);
   if (!players.includes(me.id)) return;
-  const newId = await withTransaction((tx) => createGame(tx, me.id, players.filter((id) => id !== me.id)));
+  const [old] = await db().select({ layout: games.layout }).from(games).where(eq(games.id, gameId));
+  const randomBoard = old?.layout != null; // a random board gets a fresh random layout
+  const newId = await withTransaction((tx) =>
+    createGame(tx, me.id, players.filter((id) => id !== me.id), { randomBoard }),
+  );
   redirect(`/game/${newId}`);
 }
 

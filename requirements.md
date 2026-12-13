@@ -19,7 +19,10 @@ R4: Game rules and tiles:
   - Same letter distribution and tile points as the classic tile game: 100 tiles including 2 blanks. Blanks score 0 and stand for a letter the player chooses.
   - Standard play: 15×15 board, 7-tile rack, first word covers the center square, a 50-point bonus for playing all 7 tiles, tile exchange only when at least 7 tiles are left in the bag, and passing allowed.
   - Placement rules: tiles in a single row or column, forming one connected word with no gaps (gaps may be filled by tiles already on the board), connected to existing tiles after the first move, and words of at least 2 letters. Every word formed is scored, with premium squares counting only under newly placed tiles.
-  - The board layout is original to wordslap: the same mix and number of premium squares as the classic board (8 triple-word, 17 double-word including the center, 12 triple-letter, 24 double-letter), symmetric, but in different places.
+  - Boards have the same mix and number of premium squares as the classic board (8 triple-word, 17 double-word including the center, 12 triple-letter, 24 double-letter). Whoever starts a game chooses the board:
+    - Standard: wordslap's own layout, symmetric, with the premiums in different places from the classic board.
+    - Random: a new layout for each game, spread evenly rather than clumped. Word multipliers never touch each other, and the center is always a double-word.
+  - On the first play, a word shorter than 4 letters gets no premium squares.
   - The game ends when the bag is empty and a player uses all their tiles (once that final play is accepted or survives a challenge), or after 6 scoreless turns in a row. At the end, unplayed tiles are subtracted from each player's score, and added to the score of the player who went out. Ties share a placing.
   - A player can resign at any time; their tiles go back in the bag. In a game with 3–4 players, the rest play on; the last player left wins.
   - Timeout: if the player whose turn it is hasn't moved for 14 days, they are removed as if they had resigned.
@@ -48,7 +51,7 @@ R12: Players can have several games going at once. The home page lists them, gam
 
 R13: No sound effects.
 
-R14: New games are started by ticking opponents in a list of every player, which can also be searched. Players can star others as friends, who are listed first, and can rematch the same players when a game ends.
+R14: New games are started by ticking opponents in a list of every player, which can also be searched. Players can star others as friends, who are listed first, and can rematch the same players when a game ends (a rematch of a random-board game gets a new random board).
 
 R15: Database: Neon Postgres (free tier), set up through the Vercel Marketplace integration. Access goes through the Drizzle ORM, with schema migrations kept in the repo and applied automatically on each deploy.
 

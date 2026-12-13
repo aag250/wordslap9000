@@ -9,6 +9,7 @@ import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { gamePlayers, games, moves, users, type BoardState, type Placement, type Tile } from "../db/schema.ts";
 import { TURN_TIMEOUT_DAYS } from "../config.ts";
+import { LAYOUT, randomLayout, type Layout, type Premium } from "./board.ts";
 import {
   GameError,
   newGame,
@@ -34,6 +35,7 @@ async function loadState(db: Db, gameId: string, lock: boolean): Promise<{ state
   return {
     lastMoveAt: game.lastMoveAt,
     state: {
+      layout: game.layout ?? LAYOUT,
       board: game.board,
       bag: game.bag,
       turnSeat: game.turnSeat,
@@ -97,13 +99,23 @@ async function saveState(db: Db, gameId: string, { state, moves: newMoves }: Act
 
 // ---------------------------------------------------------------- writes (call inside a transaction)
 
-/** Creates a game for the creator and the other players (by user id). Returns the new game's id. */
-export async function createGame(db: Db, creatorId: string, otherUserIds: string[], rng?: Rng): Promise<string> {
-  const state = newGame([creatorId, ...otherUserIds], rng);
+/**
+ * Creates a game for the creator and the other players (by user id), on the standard board or, with
+ * `randomBoard`, a randomly laid-out one. Returns the new game's id.
+ */
+export async function createGame(
+  db: Db,
+  creatorId: string,
+  otherUserIds: string[],
+  { randomBoard = false, rng }: { randomBoard?: boolean; rng?: Rng } = {},
+): Promise<string> {
+  const layout = randomBoard ? randomLayout(rng) : LAYOUT;
+  const state = newGame([creatorId, ...otherUserIds], rng, layout);
   const [game] = await db
     .insert(games)
     .values({
       createdBy: creatorId,
+      layout: randomBoard ? (layout as (Premium | null)[][]) : null,
       board: state.board,
       bag: state.bag,
       turnSeat: state.turnSeat,
@@ -175,6 +187,8 @@ export type MoveView = Omit<MoveRecord, "seat" | "words"> & {
 export type GameView = {
   id: string;
   status: "active" | "finished";
+  layout: Layout;
+  randomBoard: boolean;
   board: BoardState;
   bagCount: number;
   turnSeat: number;
@@ -239,6 +253,8 @@ export async function getGameView(
   return {
     id: game.id,
     status: game.status,
+    layout: game.layout ?? LAYOUT,
+    randomBoard: game.layout !== null,
     board: game.board,
     bagCount: game.bag.length,
     turnSeat: game.turnSeat,

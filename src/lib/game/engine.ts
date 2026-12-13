@@ -5,8 +5,11 @@
  * to store. Invalid actions throw GameError with a message fit to show the player.
  */
 import type { BoardState, Placement, Tile } from "../db/schema.ts";
-import { BOARD_SIZE, CENTER, LAYOUT } from "./board.ts";
+import { BOARD_SIZE, CENTER, LAYOUT, type Layout } from "./board.ts";
 import { ALL_TILES_BONUS, MIN_BAG_FOR_EXCHANGE, RACK_SIZE, newBag, tilePoints } from "./tiles.ts";
+
+/** On the first play, words shorter than this get no premium squares. */
+export const FIRST_PLAY_PREMIUM_MIN_LENGTH = 4;
 
 /** The game ends after this many scoreless turns in a row (passes, exchanges, lost turns, voided plays). */
 export const MAX_SCORELESS_TURNS = 6;
@@ -41,6 +44,8 @@ export type PendingPlay = {
 };
 
 export type GameState = {
+  /** The premium squares: the standard layout or a random one, fixed for the whole game. */
+  layout: Layout;
   board: BoardState;
   bag: Tile[];
   players: PlayerState[];
@@ -258,13 +263,13 @@ function wordAt(
   return cells;
 }
 
-function scoreWord(cells: Cell[]): WordScore {
+function scoreWord(cells: Cell[], layout: Layout | null): WordScore {
   let sum = 0;
   let mult = 1;
   for (const { row, col, tile, isNew } of cells) {
     let pts = tilePoints(tile);
-    if (isNew) {
-      const premium = LAYOUT[row]![col];
+    if (isNew && layout) {
+      const premium = layout[row]![col];
       if (premium === "DL") pts *= 2;
       else if (premium === "TL") pts *= 3;
       else if (premium === "DW") mult *= 2;
@@ -278,8 +283,13 @@ function scoreWord(cells: Cell[]): WordScore {
 /**
  * Checks where tiles were placed and works out every word formed and the score.
  * Doesn't check the dictionary (words are only checked when challenged) or the player's rack.
+ * On the first play, a word shorter than FIRST_PLAY_PREMIUM_MIN_LENGTH gets no premium squares.
  */
-export function analyzePlay(board: BoardState, placements: Placement[]): { words: WordScore[]; score: number } {
+export function analyzePlay(
+  board: BoardState,
+  placements: Placement[],
+  layout: Layout = LAYOUT,
+): { words: WordScore[]; score: number } {
   if (placements.length === 0) throw new GameError("Place at least one tile.");
   if (placements.length > RACK_SIZE) throw new GameError("Too many tiles.");
 
@@ -313,7 +323,8 @@ export function analyzePlay(board: BoardState, placements: Placement[]): { words
     }
   }
 
-  if (isBoardEmpty(board)) {
+  const firstPlay = isBoardEmpty(board);
+  if (firstPlay) {
     if (!newSquares.has(key(CENTER, CENTER))) throw new GameError("The first word must cover the center square.");
   } else {
     const touches = placements.some(({ row, col }) =>
@@ -332,8 +343,10 @@ export function analyzePlay(board: BoardState, placements: Placement[]): { words
     found.push(wordAt(grid, isNew, first.row, first.col, horizontal));
     for (const p of placements) found.push(wordAt(grid, isNew, p.row, p.col, !horizontal));
   }
-  const words = found.filter((cells) => cells.length >= 2).map(scoreWord);
-  if (words.length === 0) throw new GameError("Words must be at least 2 letters long.");
+  const formed = found.filter((cells) => cells.length >= 2);
+  if (formed.length === 0) throw new GameError("Words must be at least 2 letters long.");
+  const premiums = firstPlay && formed[0]!.length < FIRST_PLAY_PREMIUM_MIN_LENGTH ? null : layout;
+  const words = formed.map((cells) => scoreWord(cells, premiums));
 
   const score = words.reduce((sum, w) => sum + w.score, 0) + (placements.length === RACK_SIZE ? ALL_TILES_BONUS : 0);
   return { words, score };
@@ -342,7 +355,7 @@ export function analyzePlay(board: BoardState, placements: Placement[]): { words
 // ---------------------------------------------------------------- actions
 
 /** Starts a game. Seating order is shuffled; seat 0 goes first. */
-export function newGame(userIds: string[], rng: Rng = Math.random): GameState {
+export function newGame(userIds: string[], rng: Rng = Math.random, layout: Layout = LAYOUT): GameState {
   if (new Set(userIds).size !== userIds.length) throw new GameError("Each player can only be in the game once.");
   const bag = newBag(rng);
   const players: PlayerState[] = shuffle([...userIds], rng).map((userId, seat) => ({
@@ -355,6 +368,7 @@ export function newGame(userIds: string[], rng: Rng = Math.random): GameState {
     placing: null,
   }));
   return {
+    layout,
     board: emptyBoard(),
     bag,
     players,
@@ -377,7 +391,7 @@ export function play(state: GameState, seat: number, placements: Placement[]): A
       throw new GameError(p.blank ? "You don't have a blank." : `You don't have the letter ${p.letter}.`);
     }
   }
-  const { words, score } = analyzePlay(s.board, placements);
+  const { words, score } = analyzePlay(s.board, placements, s.layout);
 
   for (const p of placements) s.board[p.row]![p.col] = { letter: p.letter, blank: p.blank };
   me.score += score;

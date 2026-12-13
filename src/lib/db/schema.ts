@@ -12,6 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { PendingPlay, WordScore } from "../game/engine.ts";
+import type { Premium } from "../game/board.ts";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -86,6 +87,8 @@ export const games = pgTable(
       .notNull()
       .references(() => users.id),
     board: jsonb("board").$type<BoardState>().notNull(),
+    /** Premium squares of a randomly laid-out board; null for the standard layout. */
+    layout: jsonb("layout").$type<(Premium | null)[][]>(),
     bag: jsonb("bag").$type<Tile[]>().notNull(),
     /** Seat number (0-based) whose turn it is. */
     turnSeat: integer("turn_seat").notNull().default(0),

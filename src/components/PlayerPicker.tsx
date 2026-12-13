@@ -106,6 +106,15 @@ export function PlayerPicker({ players }: { players: PickablePlayer[] }) {
           </p>
         </>
       )}
+      <fieldset className="board-choice">
+        <legend>Board</legend>
+        <label className="check">
+          <input type="radio" name="board" value="standard" defaultChecked /> Standard
+        </label>
+        <label className="check">
+          <input type="radio" name="board" value="random" /> Random
+        </label>
+      </fieldset>
       {state?.error && <p className="error">{state.error}</p>}
       <button type="submit" disabled={pending || chosen.size === 0}>
         {chosen.size === 0 ? "Start game" : `Start game with ${chosen.size} opponent${chosen.size === 1 ? "" : "s"}`}

@@ -8,6 +8,7 @@ import * as schema from "../db/schema.ts";
 import type { Db } from "../db/index.ts";
 import { challenge, pass, play, type GameState } from "./engine.ts";
 import { createGame, expireIfStale, getGameView, listGames, runGameAction } from "./store.ts";
+import { LAYOUT } from "./board.ts";
 
 let db: Db;
 let alice: string;
@@ -65,6 +66,36 @@ describe("store", () => {
     assert.deepEqual(view.recentMoves.map((m) => m.type), ["challenge_won", "play"]);
     assert.deepEqual(view.recentMoves[0]!.invalidWords, ["CXT"]);
     assert.equal(view.moveCount, 2);
+  });
+
+  test("a random board is saved with the game and used for scoring", async () => {
+    const std = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob]));
+    const stdView = (await getGameView(db, std, alice))!;
+    assert.equal(stdView.randomBoard, false);
+    assert.deepEqual(stdView.layout, LAYOUT);
+
+    const id = await db.transaction((tx) => createGame(tx as unknown as Db, alice, [bob], { randomBoard: true }));
+    const view = (await getGameView(db, id, alice))!;
+    assert.equal(view.randomBoard, true);
+    assert.notDeepEqual(view.layout, LAYOUT);
+
+    // Score CATS across the center by hand with this game's layout, then play it.
+    const first = view.players[view.turnSeat]!.userId;
+    await setRack(id, first, "CATSQQQ");
+    const points: Record<string, number> = { C: 3, A: 1, T: 1, S: 1 };
+    let sum = 0;
+    let mult = 1;
+    [..."CATS"].forEach((l, i) => {
+      const p = view.layout[7]![6 + i];
+      sum += points[l]! * (p === "DL" ? 2 : p === "TL" ? 3 : 1);
+      mult *= p === "DW" ? 2 : p === "TW" ? 3 : 1;
+    });
+    await as(id, first, (s, seat) =>
+      play(s, seat, [..."CATS"].map((letter, i) => ({ row: 7, col: 6 + i, letter, blank: false }))),
+    );
+    const after = (await getGameView(db, id, first))!;
+    assert.equal(after.players.find((p) => p.userId === first)!.score, sum * mult);
+    assert.deepEqual(after.layout, view.layout, "layout stays the same for the whole game");
   });
 
   test("words are only marked valid or invalid once the play can't be challenged", async () => {

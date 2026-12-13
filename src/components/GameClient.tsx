@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import type { Placement, Tile } from "@/lib/db/schema";
-import { BOARD_SIZE, CENTER, LAYOUT } from "@/lib/game/board";
-import { analyzePlay, GameError } from "@/lib/game/engine";
+import { BOARD_SIZE, CENTER } from "@/lib/game/board";
+import { analyzePlay, FIRST_PLAY_PREMIUM_MIN_LENGTH, GameError } from "@/lib/game/engine";
 import type { GameView, LoggedWord, MoveView } from "@/lib/game/store";
 import { getDefinition, type Definition, type Sense } from "@/lib/definitions";
 import { MIN_BAG_FOR_EXCHANGE, tilePoints } from "@/lib/game/tiles";
@@ -102,7 +102,7 @@ export function GameClient({ view }: { view: GameView }) {
   const preview = useMemo(() => {
     if (drafts.length === 0) return null;
     try {
-      return analyzePlay(view.board, placements);
+      return analyzePlay(view.board, placements, view.layout);
     } catch (e) {
       return { error: e instanceof GameError ? e.message : "Invalid play" };
     }
@@ -230,7 +230,7 @@ export function GameClient({ view }: { view: GameView }) {
           Array.from({ length: BOARD_SIZE }, (_, c) => {
             const tile = view.board[r]![c];
             const draft = draftAt(r, c);
-            const premium = LAYOUT[r]![c];
+            const premium = view.layout[r]![c];
             const cls = [
               "sq",
               premium ? `p-${premium}` : "",
@@ -280,6 +280,7 @@ export function GameClient({ view }: { view: GameView }) {
                 : `Waiting for ${nameOf(view.turnSeat)}`}
             {" · "}
             {view.bagCount} in bag
+            {view.randomBoard && " · random board"}
           </p>
 
           {me && me.status === "active" && (
@@ -368,6 +369,14 @@ export function GameClient({ view }: { view: GameView }) {
             </div>
           )}
           {preview && "error" in preview && <p className="hint">{preview.error}</p>}
+          {preview &&
+            !("error" in preview) &&
+            view.board.every((row) => row.every((t) => !t)) &&
+            preview.words[0]!.word.length < FIRST_PLAY_PREMIUM_MIN_LENGTH && (
+              <p className="hint">
+                First word: premium squares count only for words of {FIRST_PLAY_PREMIUM_MIN_LENGTH}+ letters.
+              </p>
+            )}
 
           {exchanging && (
             <div className="row wrap">

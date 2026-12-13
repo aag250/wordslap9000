@@ -13,7 +13,7 @@ import {
   resign,
   type GameState,
 } from "./engine.ts";
-import { CENTER } from "./board.ts";
+import { CENTER, LAYOUT, type Layout, type Premium } from "./board.ts";
 
 /** Deterministic random numbers for repeatable tests. */
 function rng(seed = 1) {
@@ -67,15 +67,42 @@ describe("analyzePlay", () => {
     assert.throws(() => analyzePlay(s.board, word("CAT", 0, 0)), /center/);
   });
 
-  test("scores the first word with the center double-word", () => {
+  test("a first word of 4+ letters gets the center double-word", () => {
     const s = game("", "");
-    // C(3) A(1) T(1) across the center (7,7 = DW). (7,6) and (7,8) are plain.
-    assert.deepEqual(analyzePlay(s.board, word("CAT", 7, 6)), { words: [{ word: "CAT", score: 10 }], score: 10 });
+    // C(3) A(1) T(1) S(1) across the center (7,7 = DW). (7,6), (7,8) and (7,9) are plain.
+    assert.deepEqual(analyzePlay(s.board, word("CATS", 7, 6)), { words: [{ word: "CATS", score: 12 }], score: 12 });
+  });
+
+  test("a first word under 4 letters gets no premium squares", () => {
+    const s = game("", "");
+    assert.deepEqual(analyzePlay(s.board, word("CAT", 7, 6)), { words: [{ word: "CAT", score: 5 }], score: 5 });
+    assert.equal(analyzePlay(s.board, word("AT", 7, 7)).score, 2);
+  });
+
+  test("short words after the first play do get premiums", () => {
+    const s = game("", "");
+    for (const p of word("CATS", 7, 6)) s.board[p.row]![p.col] = { letter: p.letter, blank: false };
+    // A at (6,6) above C, T at (8,6) below: ACT down column 6. Both are DL on the standard board.
+    assert.equal(LAYOUT[6]![6], "DL");
+    assert.equal(LAYOUT[8]![6], "DL");
+    assert.equal(analyzePlay(s.board, [{ row: 6, col: 6, letter: "A", blank: false }, { row: 8, col: 6, letter: "T", blank: false }]).score, 1 * 2 + 3 + 1 * 2);
   });
 
   test("blanks score zero", () => {
     const s = game("", "");
-    assert.equal(analyzePlay(s.board, word("cAT", 7, 6)).score, 4);
+    assert.equal(analyzePlay(s.board, word("cATS", 7, 6)).score, 6);
+  });
+
+  test("scores with the game's own layout", () => {
+    const layout: Layout = Array.from({ length: 15 }, (_, r) =>
+      Array.from({ length: 15 }, (_, c): Premium | null => (r === 7 && c === 7 ? "DW" : r === 7 && c === 8 ? "TL" : null)),
+    );
+    const s = newGame(["a", "b"], rng(), layout);
+    s.players[0]!.rack = tiles("CATSXYZ");
+    // C3 A1 T1×3 S1 = 8, ×2 for the center = 16.
+    const { state } = play(s, 0, word("CATS", 7, 6));
+    assert.equal(state.players[0]!.score, 16);
+    assert.equal(analyzePlay(s.board, word("CATS", 7, 6)).score, 12, "default is the standard layout");
   });
 
   test("rejects tiles not in a line, with gaps, or not connected", () => {
@@ -119,7 +146,7 @@ describe("play", () => {
   test("places tiles, scores, draws back up to 7, and passes the turn", () => {
     const s0 = game("CATXYZQ", "DOGSEAT");
     const { state, moves } = play(s0, 0, word("CAT", 7, 6));
-    assert.equal(state.players[0]!.score, 10);
+    assert.equal(state.players[0]!.score, 5); // a 3-letter first word gets no premiums
     assert.equal(state.players[0]!.rack.length, 7);
     assert.equal(state.bag.length, s0.bag.length - 3);
     assert.equal(state.turnSeat, 1);
@@ -162,7 +189,7 @@ describe("challenge", () => {
   test("failed challenge costs the challenger their turn", () => {
     const { state: s1 } = play(game("CAT", "DOG"), 0, word("CAT", 7, 6));
     const { state, moves } = challenge(s1, 1, valid("CAT"));
-    assert.equal(state.players[0]!.score, 10);
+    assert.equal(state.players[0]!.score, 5); // a 3-letter first word gets no premiums
     assert.equal(state.turnSeat, 0, "challenger (seat 1) was on turn and is skipped");
     assert.deepEqual(moves.map((m) => m.type), ["challenge_lost", "skipped"]);
   });
