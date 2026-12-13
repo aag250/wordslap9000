@@ -1,5 +1,3 @@
-* In the game view, the player section has three rows: name, score, nmber of tiles remaining. Instead of displaying a number for tiles remaining, display tiny little tile icons, which are filled-in for present tiles, and "empty" when the player has a less-than-full rack. 
-
 * On mobile, there should be no vertical scroll. Right now, the player can scroll the entire pane down see the list of words played. Instead, make that a separate pane that scrolls independently. Or, if there isn't enough room, a separate window entirely. Like it could have a preview of the last couple lines, and clicking on it expands a new window in the foreground. 
 
 * Build player statistics (R11). The data is already recorded: every move and challenge is stored. Needs a stats page, overall and per opponent.

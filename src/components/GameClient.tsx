@@ -9,7 +9,7 @@ import { BOARD_SIZE, CENTER } from "@/lib/game/board";
 import { analyzePlay, FIRST_PLAY_PREMIUM_MIN_LENGTH, GameError } from "@/lib/game/engine";
 import type { GameView, LoggedWord, MoveView } from "@/lib/game/store";
 import { getDefinition, type Definition, type Sense } from "@/lib/definitions";
-import { MIN_BAG_FOR_EXCHANGE, tilePoints } from "@/lib/game/tiles";
+import { MIN_BAG_FOR_EXCHANGE, RACK_SIZE, tilePoints } from "@/lib/game/tiles";
 import {
   acceptEndAction,
   challengeAction,
@@ -474,10 +474,16 @@ function Scoreboard({ view }: { view: GameView }) {
             {p.seat === view.mySeat ? " (you)" : ""}
           </span>
           <strong>{p.score}</strong>
-          <small>
-            {p.status === "resigned" ? "resigned" : p.status === "timed_out" ? "timed out" : `${p.rackCount} tiles`}
-            {p.skipNextTurn ? " · skips next turn" : ""}
-          </small>
+          {p.status === "active" ? (
+            <span className="rack-count" role="img" aria-label={`${p.rackCount} tiles`} title={`${p.rackCount} tiles`}>
+              {Array.from({ length: Math.max(RACK_SIZE, p.rackCount) }, (_, i) => (
+                <i key={i} className={i < p.rackCount ? "full" : ""} />
+              ))}
+            </span>
+          ) : (
+            <small>{p.status === "resigned" ? "resigned" : "timed out"}</small>
+          )}
+          {p.skipNextTurn && <small>skips next turn</small>}
         </div>
       ))}
     </div>
