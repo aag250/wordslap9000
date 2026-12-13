@@ -12,9 +12,9 @@ in the app drawer, its own entry in the recent-apps list, no browser address bar
 into wordslap. Players tap ⋮ → *Install app* (or *Add to home screen*) once.
 
 - Cost: nothing. Updates arrive with every deploy, as they do now.
-- What's missing today: wordslap already has a manifest (`src/app/manifest.ts`, standalone display,
-  colors) but **no icons**. Chrome's install criteria need a 192px and a 512px icon in the manifest;
-  without them Android gets a generic shortcut instead of a proper app. Adding icons is a small job.
+- Done: the manifest (`src/app/manifest.ts`) now has the icons Chrome's install criteria need (192px
+  and 512px, plus a maskable one so Android can shape it), in `public/`. Chromium's own installability
+  check reports no errors.
 - Chrome no longer needs a service worker for installing from the menu (since Chrome 108); the
   automatic install prompt still wants one with a fetch handler, but the menu route is enough here.
 - Limits: needs Chrome (or another browser that makes WebAPKs, like Samsung Internet) on the phone.
@@ -51,8 +51,9 @@ problem as option 2. Not worth it for a few friends.
 
 ## Recommendation
 
-Go with option 1: add app icons (192px, 512px and a maskable one) to the manifest. That's in
-`todo.md`. Revisit option 2 only if something needs real Android features the web can't do.
+Option 1, now in place. To install on Android: open https://wordslap9000.vercel.app in Chrome, then
+⋮ → *Install app* (or *Add to home screen*). On iPhone: Safari → Share → *Add to Home Screen*.
+Revisit option 2 only if something needs real Android features the web can't do.
 
 ## Sources
 
