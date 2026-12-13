@@ -78,7 +78,50 @@ fieldset { border: 1px solid #ddd; border-radius: 8px; display: flex; flex-direc
 .friend-list li { display: flex; justify-content: space-between; align-items: center; }
 
 /* ---------- game ---------- */
-main:has(.game) { padding: 0.5rem; max-width: 36rem; }
+/* The game screen fills the window exactly and never scrolls: the board shrinks to fit the space the
+   controls leave, and the move log opens in its own scrolling sheet. */
+body:has(.game) { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+main:has(.game) {
+  flex: 1; min-height: 0; width: 100%; max-width: 36rem;
+  display: flex; flex-direction: column;
+  padding: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+}
+.game { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.board-area { flex: 1 1 0; min-height: 6rem; container-type: size; display: flex; align-items: flex-start; justify-content: center; }
+.controls { display: flex; flex-direction: column; gap: 0.4rem; }
+.controls .card { padding: 0.6rem 0.8rem; }
+
+.log-strip {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--card); border-radius: 8px; padding: 0.3rem 0.3rem 0.3rem 0.7rem;
+  font-size: 0.9rem; cursor: pointer;
+}
+.log-strip .latest { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-strip .latest * { pointer-events: none; }
+.log-strip .log-open { padding: 0.45rem 0.7rem; white-space: nowrap; }
+.log-strip .actions { display: flex; gap: 0.3rem; }
+.log-strip .actions button { padding: 0.45rem 0.7rem; }
+
+/* Tighter header, scores and hints on the game screen, to leave the board as much room as possible. */
+body:has(.game) .topbar { padding-top: max(0.4rem, env(safe-area-inset-top)); padding-bottom: 0.4rem; }
+body:has(.game) .brand { font-size: 1.1rem; }
+.game .score { padding: 0.2rem 0.3rem 0.3rem; }
+.game .score .name { font-size: 0.78rem; }
+.game .score strong { font-size: 1.1rem; line-height: 1.15; }
+.controls .hint, .controls .error, .controls .ok { font-size: 0.82rem; line-height: 1.25; }
+.controls .row button { padding: 0.55rem 0.9rem; }
+
+.overlay.sheet-backdrop { align-items: flex-end; padding: 0; }
+.sheet {
+  width: min(100%, 36rem); max-height: 85dvh;
+  display: flex; flex-direction: column;
+  border-radius: 14px 14px 0 0;
+  padding: 0.8rem 1rem max(0.8rem, env(safe-area-inset-bottom));
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { margin: 0; }
+.sheet-head .close { font-size: 1.6rem; text-decoration: none; color: var(--muted); padding: 0 0.3rem; }
+.sheet-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
 
 .scoreboard { display: flex; gap: 0.4rem; }
 .score {
@@ -99,7 +142,7 @@ main:has(.game) { padding: 0.5rem; max-width: 36rem; }
   background: #c9c2b0;
   border: 1px solid #c9c2b0;
   border-radius: 4px;
-  width: 100%;
+  width: min(100cqw, 100cqh); /* as big as fits in .board-area, and square */
   touch-action: manipulation;
 }
 .sq {

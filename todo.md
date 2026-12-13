@@ -1,5 +1,3 @@
-* On mobile, there should be no vertical scroll. Right now, the player can scroll the entire pane down see the list of words played. Instead, make that a separate pane that scrolls independently. Or, if there isn't enough room, a separate window entirely. Like it could have a preview of the last couple lines, and clicking on it expands a new window in the foreground. 
-
 * Build player statistics (R11). The data is already recorded: every move and challenge is stored. Needs a stats page, overall and per opponent.
 
 * Build the dictionary-change screens (O3): propose adding or removing a word from a game, every player in that game agrees, and an admin page to see and revoke changes. The database tables, and challenges respecting agreed changes, already exist.

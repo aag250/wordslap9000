@@ -65,6 +65,7 @@ export function GameClient({ view }: { view: GameView }) {
   const [draftsState, setDrafts] = useState<Draft[]>([]);
   const [selectedState, setSelected] = useState<number | null>(null);
   const [exchangingState, setExchanging] = useState<Set<number> | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const [blankFor, setBlankFor] = useState<{ row: number; col: number; rackIndex: number } | null>(null);
   const stale = seenRackKey !== rackKey;
   if (stale) {
@@ -219,204 +220,226 @@ export function GameClient({ view }: { view: GameView }) {
   const winner = view.status === "finished" ? view.players.filter((p) => p.placing === 1) : [];
 
   return (
-    <div className="game stack">
+    <div className="game">
       {view.status === "active" && (
         <AutoRefresh endpoint={`/api/game/${view.id}/version`} version={String(view.moveCount)} intervalMs={POLL_MS} />
       )}
       <Scoreboard view={view} />
 
-      <div className="board" role="grid" aria-label="Board">
-        {Array.from({ length: BOARD_SIZE }, (_, r) =>
-          Array.from({ length: BOARD_SIZE }, (_, c) => {
-            const tile = view.board[r]![c];
-            const draft = draftAt(r, c);
-            const premium = view.layout[r]![c];
-            const cls = [
-              "sq",
-              premium ? `p-${premium}` : "",
-              r === CENTER && c === CENTER ? "center" : "",
-              tile ? "filled" : "",
-              draft ? "draft" : "",
-              lastPlay.has(r * BOARD_SIZE + c) ? "last" : "",
-              hoverKey === `${r}-${c}` ? "drop-target" : "",
-            ].join(" ");
-            const shown: Tile | null = tile ?? (draft ? { letter: draft.letter, blank: view.myRack[draft.rackIndex]!.blank } : null);
-            return (
-              <button
-                key={`${r}-${c}`}
-                className={cls}
-                data-row={r}
-                data-col={c}
-                onClick={() => !suppressClick.current && onSquare(r, c)}
-                onPointerDown={draft ? (e) => startDrag(e, { kind: "draft", rackIndex: draft.rackIndex }) : undefined}
-                aria-label={`row ${r + 1} column ${c + 1}`}
-              >
-                {shown ? <TileFace tile={shown} /> : <span className="premium">{r === CENTER && c === CENTER ? "★" : premium ?? ""}</span>}
-              </button>
-            );
-          }),
-        )}
-      </div>
-
-      {view.status === "finished" ? (
-        <div className="card stack">
-          <h2>
-            Game over:{" "}
-            {winner.length > 1 ? `tie between ${winner.map((w) => w.displayName).join(" and ")}` : `${winner[0]?.displayName} wins`}
-          </h2>
-          {me && (
-            <form action={rematchAction.bind(null, view.id)}>
-              <button type="submit">Rematch</button>
-            </form>
+      <div className="board-area">
+        <div className="board" role="grid" aria-label="Board">
+          {Array.from({ length: BOARD_SIZE }, (_, r) =>
+            Array.from({ length: BOARD_SIZE }, (_, c) => {
+              const tile = view.board[r]![c];
+              const draft = draftAt(r, c);
+              const premium = view.layout[r]![c];
+              const cls = [
+                "sq",
+                premium ? `p-${premium}` : "",
+                r === CENTER && c === CENTER ? "center" : "",
+                tile ? "filled" : "",
+                draft ? "draft" : "",
+                lastPlay.has(r * BOARD_SIZE + c) ? "last" : "",
+                hoverKey === `${r}-${c}` ? "drop-target" : "",
+              ].join(" ");
+              const shown: Tile | null = tile ?? (draft ? { letter: draft.letter, blank: view.myRack[draft.rackIndex]!.blank } : null);
+              return (
+                <button
+                  key={`${r}-${c}`}
+                  className={cls}
+                  data-row={r}
+                  data-col={c}
+                  onClick={() => !suppressClick.current && onSquare(r, c)}
+                  onPointerDown={draft ? (e) => startDrag(e, { kind: "draft", rackIndex: draft.rackIndex }) : undefined}
+                  aria-label={`row ${r + 1} column ${c + 1}`}
+                >
+                  {shown ? <TileFace tile={shown} /> : <span className="premium">{r === CENTER && c === CENTER ? "★" : premium ?? ""}</span>}
+                </button>
+              );
+            }),
           )}
         </div>
-      ) : (
-        <>
-          <p className="turn-line">
-            {view.isMyTurn
-              ? "Your turn"
-              : view.canAcceptEnd
-                ? `${nameOf(view.pendingPlay!.seat)} went out. Challenge or accept?`
-                : `Waiting for ${nameOf(view.turnSeat)}`}
-            {" · "}
-            {view.bagCount} in bag
-            {view.randomBoard && " · random board"}
-          </p>
+      </div>
 
-          {me && me.status === "active" && (
-            <div className="rack" data-rack>
-              {order.map((i, pos) => {
-                const tile = view.myRack[i]!;
-                if (placedIdx.has(i)) return <span key={i} className="rack-slot" data-rack-pos={pos} />;
-                const cls = [
-                  "rack-tile",
-                  selected === i ? "selected" : "",
-                  exchanging?.has(i) ? "selected" : "",
-                  ghost && !drafts.some((d) => d.rackIndex === i) && ghostSource.current === i ? "dragging" : "",
-                ].join(" ");
-                return (
-                  <button
-                    key={i}
-                    className={cls}
-                    data-rack-pos={pos}
-                    onClick={() => !suppressClick.current && onRackTile(i)}
-                    onPointerDown={(e) => {
-                      ghostSource.current = i;
-                      startDrag(e, { kind: "rack", rackIndex: i });
-                    }}
-                  >
-                    <TileFace tile={tile} />
-                  </button>
-                );
-              })}
-            </div>
-          )}
+      <div className="controls">
+        {view.status === "finished" ? (
+          <div className="card stack">
+            <h2>
+              Game over:{" "}
+              {winner.length > 1 ? `tie between ${winner.map((w) => w.displayName).join(" and ")}` : `${winner[0]?.displayName} wins`}
+            </h2>
+            {me && (
+              <form action={rematchAction.bind(null, view.id)}>
+                <button type="submit">Rematch</button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <>
+            <p className="turn-line">
+              {view.isMyTurn
+                ? "Your turn"
+                : view.canAcceptEnd
+                  ? `${nameOf(view.pendingPlay!.seat)} went out. Challenge or accept?`
+                  : `Waiting for ${nameOf(view.turnSeat)}`}
+              {" · "}
+              {view.bagCount} in bag
+              {view.randomBoard && " · random board"}
+            </p>
 
-          {view.canChallenge && view.pendingPlay && (
-            <div className="card row wrap">
-              <span>
-                {nameOf(view.pendingPlay.seat)} played {view.pendingPlay.words.map((w) => w.word).join(", ")}
-              </span>
-              <button disabled={busy} onClick={() => run(() => challengeAction(view.id))}>Challenge</button>
-              {view.canAcceptEnd && (
-                <button className="secondary" disabled={busy} onClick={() => run(() => acceptEndAction(view.id))}>
-                  Accept
-                </button>
-              )}
-            </div>
-          )}
-
-          {canArrange && !exchanging && (
-            <div className="row wrap">
-              <button
-                disabled={busy || !view.isMyTurn || !preview || "error" in preview}
-                onClick={() => run(() => playAction(view.id, placements))}
-              >
-                {preview && !("error" in preview)
-                  ? `${view.isMyTurn ? "Play " : ""}${preview.words[0]!.word} · ${preview.score}`
-                  : view.isMyTurn
-                    ? "Play"
-                    : "Not your turn"}
-              </button>
-              {drafts.length > 0 ? (
-                <button className="secondary" onClick={() => setDrafts([])}>Recall</button>
-              ) : (
-                <button
-                  className="secondary"
-                  onClick={() => setOrder([...order].sort(() => Math.random() - 0.5))}
-                >
-                  Shuffle
-                </button>
-              )}
-              {view.isMyTurn && (
-                <>
-                  <button
-                    className="secondary"
-                    disabled={busy || view.bagCount < MIN_BAG_FOR_EXCHANGE}
-                    onClick={() => {
-                      setDrafts([]);
-                      setSelected(null);
-                      setExchanging(new Set());
-                    }}
-                  >
-                    Exchange
-                  </button>
-                  <button className="secondary" disabled={busy} onClick={() => run(() => passAction(view.id))}>
-                    Pass
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-          {preview && "error" in preview && <p className="hint">{preview.error}</p>}
-          {preview &&
-            !("error" in preview) &&
-            view.board.every((row) => row.every((t) => !t)) &&
-            preview.words[0]!.word.length < FIRST_PLAY_PREMIUM_MIN_LENGTH && (
-              <p className="hint">
-                First word: premium squares count only for words of {FIRST_PLAY_PREMIUM_MIN_LENGTH}+ letters.
-              </p>
+            {me && me.status === "active" && (
+              <div className="rack" data-rack>
+                {order.map((i, pos) => {
+                  const tile = view.myRack[i]!;
+                  if (placedIdx.has(i)) return <span key={i} className="rack-slot" data-rack-pos={pos} />;
+                  const cls = [
+                    "rack-tile",
+                    selected === i ? "selected" : "",
+                    exchanging?.has(i) ? "selected" : "",
+                    ghost && !drafts.some((d) => d.rackIndex === i) && ghostSource.current === i ? "dragging" : "",
+                  ].join(" ");
+                  return (
+                    <button
+                      key={i}
+                      className={cls}
+                      data-rack-pos={pos}
+                      onClick={() => !suppressClick.current && onRackTile(i)}
+                      onPointerDown={(e) => {
+                        ghostSource.current = i;
+                        startDrag(e, { kind: "rack", rackIndex: i });
+                      }}
+                    >
+                      <TileFace tile={tile} />
+                    </button>
+                  );
+                })}
+              </div>
             )}
 
-          {exchanging && (
-            <div className="row wrap">
-              <span>Tap tiles to swap</span>
-              <button
-                disabled={busy || exchanging.size === 0}
-                onClick={() => run(() => exchangeAction(view.id, [...exchanging].map((i) => view.myRack[i]!.letter)))}
-              >
-                Exchange {exchanging.size || ""}
+            {canArrange && !exchanging && (
+              <div className="row wrap">
+                <button
+                  disabled={busy || !view.isMyTurn || !preview || "error" in preview}
+                  onClick={() => run(() => playAction(view.id, placements))}
+                >
+                  {preview && !("error" in preview)
+                    ? `${view.isMyTurn ? "Play " : ""}${preview.words[0]!.word} · ${preview.score}`
+                    : view.isMyTurn
+                      ? "Play"
+                      : "Not your turn"}
+                </button>
+                {drafts.length > 0 ? (
+                  <button className="secondary" onClick={() => setDrafts([])}>Recall</button>
+                ) : (
+                  <button
+                    className="secondary"
+                    onClick={() => setOrder([...order].sort(() => Math.random() - 0.5))}
+                  >
+                    Shuffle
+                  </button>
+                )}
+                {view.isMyTurn && (
+                  <>
+                    <button
+                      className="secondary"
+                      disabled={busy || view.bagCount < MIN_BAG_FOR_EXCHANGE}
+                      onClick={() => {
+                        setDrafts([]);
+                        setSelected(null);
+                        setExchanging(new Set());
+                      }}
+                    >
+                      Exchange
+                    </button>
+                    <button className="secondary" disabled={busy} onClick={() => run(() => passAction(view.id))}>
+                      Pass
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            {preview && "error" in preview && <p className="hint">{preview.error}</p>}
+            {preview &&
+              !("error" in preview) &&
+              view.board.every((row) => row.every((t) => !t)) &&
+              preview.words[0]!.word.length < FIRST_PLAY_PREMIUM_MIN_LENGTH && (
+                <p className="hint">
+                  First word: premium squares count only for words of {FIRST_PLAY_PREMIUM_MIN_LENGTH}+ letters.
+                </p>
+              )}
+
+            {exchanging && (
+              <div className="row wrap">
+                <span>Tap tiles to swap</span>
+                <button
+                  disabled={busy || exchanging.size === 0}
+                  onClick={() => run(() => exchangeAction(view.id, [...exchanging].map((i) => view.myRack[i]!.letter)))}
+                >
+                  Exchange {exchanging.size || ""}
+                </button>
+                <button className="secondary" onClick={() => setExchanging(null)}>Cancel</button>
+              </div>
+            )}
+          </>
+        )}
+
+        {status?.error && <p className="error">{status.error}</p>}
+        {status?.message && <p className="ok">{status.message}</p>}
+      </div>
+
+      <LogStrip moves={view.recentMoves} onOpen={() => setLogOpen(true)}>
+        {view.canChallenge && view.pendingPlay && (
+          <>
+            <button disabled={busy} onClick={() => run(() => challengeAction(view.id))}>
+              Challenge
+            </button>
+            {view.canAcceptEnd && (
+              <button className="secondary" disabled={busy} onClick={() => run(() => acceptEndAction(view.id))}>
+                Accept
               </button>
-              <button className="secondary" onClick={() => setExchanging(null)}>Cancel</button>
+            )}
+          </>
+        )}
+      </LogStrip>
+
+      {logOpen && (
+        <div className="overlay sheet-backdrop" onClick={() => setLogOpen(false)}>
+          <div className="card sheet" role="dialog" aria-label="Moves" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <h2>Moves</h2>
+              <button className="link close" onClick={() => setLogOpen(false)} aria-label="Close moves">
+                ×
+              </button>
             </div>
-          )}
-        </>
+            <div className="sheet-body">
+              <MoveLog moves={view.recentMoves} />
+              {view.status === "active" && me?.status === "active" && (
+                <p>
+                  <button
+                    className="link danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm("Resign this game?")) {
+                        setLogOpen(false);
+                        run(() => resignAction(view.id));
+                      }
+                    }}
+                  >
+                    Resign
+                  </button>{" "}
+                  <small>
+                    · {nameOf(view.turnSeat)} times out {new Date(view.timeoutAt).toLocaleDateString()} if they don't
+                    move
+                  </small>
+                </p>
+              )}
+              <p>
+                <Link href="/">← All games</Link>
+              </p>
+            </div>
+          </div>
+        </div>
       )}
-
-      {status?.error && <p className="error">{status.error}</p>}
-      {status?.message && <p className="ok">{status.message}</p>}
-
-      <MoveLog moves={view.recentMoves} />
-
-      {view.status === "active" && me?.status === "active" && (
-        <p>
-          <button
-            className="link danger"
-            disabled={busy}
-            onClick={() => {
-              if (confirm("Resign this game?")) run(() => resignAction(view.id));
-            }}
-          >
-            Resign
-          </button>{" "}
-          <small>
-            · {nameOf(view.turnSeat)} times out {new Date(view.timeoutAt).toLocaleDateString()} if they don't move
-          </small>
-        </p>
-      )}
-      <p>
-        <Link href="/">← All games</Link>
-      </p>
 
       {ghost && (
         <div className="drag-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden>
@@ -623,15 +646,42 @@ function Senses({ word, senses }: { word: string; senses: Sense[] }) {
 }
 
 function MoveLog({ moves }: { moves: MoveView[] }) {
-  if (moves.length === 0) return null;
+  if (moves.length === 0) return <p className="hint">No moves yet.</p>;
   return (
-    <details className="card" open>
-      <summary>Moves</summary>
-      <ul className="move-log">
-        {moves.map((m) => (
-          <MoveLine key={m.seq} move={m} />
-        ))}
-      </ul>
-    </details>
+    <ul className="move-log">
+      {moves.map((m) => (
+        <MoveLine key={m.seq} move={m} />
+      ))}
+    </ul>
+  );
+}
+
+const NO_TOGGLE: WordToggle = { open: null, toggle: () => {} };
+
+/**
+ * One line at the bottom of the game screen: the latest play or move, plus any buttons for it
+ * (Challenge, Accept). Tapping the line opens the whole log.
+ */
+function LogStrip({ moves, onOpen, children }: { moves: MoveView[]; onOpen: () => void; children?: React.ReactNode }) {
+  const latest = moves.find((m) => m.type === "play" && children) ?? moves[0];
+  return (
+    <div className="log-strip" onClick={onOpen}>
+      <span className="latest">{latest ? describe(latest, NO_TOGGLE) : <span className="hint">No moves yet</span>}</span>
+      {children && (
+        <span className="actions" onClick={(e) => e.stopPropagation()}>
+          {children}
+        </span>
+      )}
+      <button
+        className="secondary log-open"
+        aria-label="Moves"
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
+      >
+        {children ? "›" : "Moves ›"}
+      </button>
+    </div>
   );
 }
