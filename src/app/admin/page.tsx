@@ -1,24 +1,36 @@
-import { asc } from "drizzle-orm";
+import { asc, count } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
+import { DeleteUsersForm } from "@/components/DeleteUsersForm";
 import { ResetPasswordForm } from "@/components/ResetPasswordForm";
+import { isAdmin } from "@/lib/config";
 import { revokeWordAction } from "@/lib/game/actions";
 import { listAllChanges } from "@/lib/game/proposals";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { gamePlayers, users } from "@/lib/db/schema";
 
 export default async function AdminPage() {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
   if (!me.isAdmin) notFound();
 
-  const [all, changes] = await Promise.all([
+  const [all, changes, gameCounts] = await Promise.all([
     db()
-      .select({ username: users.username, displayName: users.displayName, createdAt: users.createdAt })
+      .select({ id: users.id, username: users.username, displayName: users.displayName, createdAt: users.createdAt })
       .from(users)
       .orderBy(asc(users.username)),
     listAllChanges(db(), me.id),
+    db().select({ userId: gamePlayers.userId, n: count() }).from(gamePlayers).groupBy(gamePlayers.userId),
   ]);
+  const gamesOf = new Map(gameCounts.map((g) => [g.userId, Number(g.n)]));
+  const rows = all.map((u) => ({
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName,
+    joined: u.createdAt.toISOString().slice(0, 10),
+    games: gamesOf.get(u.id) ?? 0,
+    isAdmin: isAdmin(u.username),
+  }));
 
   return (
     <div className="stack">
@@ -49,16 +61,7 @@ export default async function AdminPage() {
           </ul>
         )}
       </section>
-      <section className="card">
-        <h2>Users ({all.length})</h2>
-        <ul>
-          {all.map((u) => (
-            <li key={u.username}>
-              <strong>{u.username}</strong> ({u.displayName}), joined {u.createdAt.toISOString().slice(0, 10)}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <DeleteUsersForm users={rows} />
     </div>
   );
 }

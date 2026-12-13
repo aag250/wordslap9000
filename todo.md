@@ -1,3 +1,1 @@
-* Admin: a way to delete users. The test accounts test_ann, test_ben, test_cyn and test_dee were created on the live site for testing and can't be removed yet.
-
 * Add app icons (192px, 512px and a maskable one) to the web app manifest, so Android's "Install app" makes a proper app with its own icon. See `docs/android-app.md`.

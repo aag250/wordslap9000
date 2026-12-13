@@ -9,6 +9,7 @@ import type { Db } from "../db/index.ts";
 import { challenge, pass, play, resign, type GameState } from "./engine.ts";
 import { createGame, expireIfStale, getGameView, getLeaderboard, getPlayerStats, listGames, runGameAction } from "./store.ts";
 import { LAYOUT } from "./board.ts";
+import { deleteUsers } from "../users.ts";
 import {
   agreeToChange,
   gamesNeedingMyVote,
@@ -232,5 +233,28 @@ describe("store", () => {
     // Admin revokes.
     await revokeChange(db, add, alice);
     assert.ok((await listGameProposals(db, id, alice)).find((x) => x.id === add)!.revokedAt);
+  });
+
+  test("deleting users removes their games, but never someone else's history", async () => {
+    const mk = async (u: string) =>
+      (await db.insert(schema.users).values({ username: u, displayName: u, passwordHash: "x" }).returning({ id: schema.users.id }))[0]!.id;
+    const [t1, t2, t3, admin] = [await mk("t_one"), await mk("t_two"), await mk("t_three"), await mk("t_admin")];
+    const g12 = await db.transaction((tx) => createGame(tx as unknown as Db, t1, [t2]));
+    const g3a = await db.transaction((tx) => createGame(tx as unknown as Db, t3, [alice]));
+    await db.insert(schema.friendships).values({ userId: alice, friendId: t1 });
+    await db.insert(schema.dictionaryOverrides).values({ word: "QQ", action: "add", proposedBy: t1, gameId: g12 });
+
+    await assert.rejects(deleteUsers(db, [t1], admin), /t_one has played with t_two/);
+    await assert.rejects(deleteUsers(db, [t3], admin), /t_three has played with ALICE|t_three has played with alice/);
+    await assert.rejects(deleteUsers(db, [admin], admin), /Admin/);
+    await assert.rejects(deleteUsers(db, [t1], admin, [t1]), /Admin/);
+
+    const deleted = await db.transaction((tx) => deleteUsers(tx as unknown as Db, [t1, t2], admin));
+    assert.deepEqual(deleted, ["t_one", "t_two"]);
+    assert.equal((await db.select().from(schema.games).where(eq(schema.games.id, g12))).length, 0, "their game is gone");
+    assert.equal((await db.select().from(schema.moves).where(eq(schema.moves.gameId, g12))).length, 0);
+    assert.equal((await db.select().from(schema.friendships).where(eq(schema.friendships.friendId, t1))).length, 0);
+    assert.equal((await db.select().from(schema.dictionaryOverrides).where(eq(schema.dictionaryOverrides.word, "QQ"))).length, 0);
+    assert.equal((await db.select().from(schema.games).where(eq(schema.games.id, g3a))).length, 1, "other games untouched");
   });
 });

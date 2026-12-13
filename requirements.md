@@ -10,6 +10,7 @@ R2: Users log in with their own accounts: a username and password.
   - Sign-up is open to anyone with the link.
   - Usernames are 3–20 letters, numbers or underscores, and are not case-sensitive. Passwords are at least 6 characters.
   - There is no email and no self-service password reset. An admin resets passwords by hand from an admin page, which also logs that user out everywhere.
+  - The admin can delete users, together with all their games. That's refused if any of those games include someone not being deleted too, so other players' history and stats never change.
   - The admin account is `anthony`.
 
 R3: Users stay logged in for a very long time: sessions last 400 days (the browser maximum) and are extended every time someone uses the app. The stakes are low, so no unnecessary security hurdles (no 2FA, no forced logouts).

@@ -1,10 +1,14 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { ADMIN_USERNAMES } from "@/lib/config";
+import { db, withTransaction } from "@/lib/db";
 import { sessions, users } from "@/lib/db/schema";
+import { GameError } from "@/lib/game/engine";
+import { deleteUsers } from "@/lib/users";
 import { hashPassword, verifyPassword } from "./password";
 import { endSession, getCurrentUser, startSession } from "./session";
 
@@ -80,4 +84,21 @@ export async function adminResetPassword(_prev: FormState, form: FormData): Prom
 
   await db().delete(sessions).where(eq(sessions.userId, user.id));
   return { message: `Password reset for ${parsed.data.username}. Tell them the new one.` };
+}
+
+/** Admin: deletes the ticked users (`user` = user ids) and their games; see src/lib/users.ts. */
+export async function adminDeleteUsers(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await getCurrentUser();
+  if (!me?.isAdmin) return { error: "Not allowed." };
+  const ids = form.getAll("user").map(String);
+  if (!ids.every((id) => z.uuid().safeParse(id).success)) return { error: "Unknown user." };
+  const admins = await db().select({ id: users.id }).from(users).where(inArray(users.username, [...ADMIN_USERNAMES]));
+  try {
+    const deleted = await withTransaction((tx) => deleteUsers(tx, ids, me.id, admins.map((a) => a.id)));
+    revalidatePath("/admin");
+    return { message: `Deleted ${deleted.join(", ")}.` };
+  } catch (e) {
+    if (e instanceof GameError) return { error: e.message };
+    throw e;
+  }
 }

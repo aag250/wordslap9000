@@ -294,3 +294,5 @@ dl.stats dd { margin: 0; text-align: right; font-weight: 600; }
 .propose button { padding: 0.5rem 0.7rem; }
 .log-strip .log-open.vote { background: #b8860b; color: #fff; }
 .vote-needed { color: #8a6100; }
+button.danger-button { background: var(--error); }
+.admin-users { max-height: 22rem; }
