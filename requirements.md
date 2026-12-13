@@ -45,7 +45,7 @@ R14: Players can keep a list of "friend" accounts, to easily start a new game af
 
 R15: Database: Neon Postgres (free tier), set up through the Vercel Marketplace integration. Access goes through the Drizzle ORM, with schema migrations kept in the repo.
 
-R16: Game updates: the open game screen checks the server for changes every few seconds. There are no WebSockets, because Vercel serverless functions can't hold them open.
+R16: Live updates: the open home page and game screen check the server for changes every few seconds. There are no WebSockets, because Vercel serverless functions can't hold them open. Checking pauses after 5 minutes without interaction (so the Neon database can go to sleep) and resumes on any interaction or on returning to the tab.
 
 ## Opportunistic goals
 
@@ -55,7 +55,7 @@ O2: A setting that gives extra points (20% bonus) for funny words. *Shelved: no 
 
 O3: Players can propose adding a word to, or removing one from, the dictionary. Every player in the game where it was proposed must agree. Agreed changes apply to everyone, in every game (chaos is the point). They are stored in the database as additions and removals on top of the base list, and can be undone (revoked) by the admin.
 
-O4: Alerts for "it's your turn", by web push or email.
+O4: ~~Alerts for "it's your turn", by web push or email.~~ Dropped (2026-12-13): web push was judged not worth the effort, given the idle pause already keeps database use down and iPhones need a home-screen install for it.
 
 ## Stack (decided)
 
