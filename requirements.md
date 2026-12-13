@@ -48,7 +48,7 @@ R12: Players can have several games going at once. The home page lists them, gam
 
 R13: No sound effects.
 
-R14: Players can keep a list of "friend" accounts, to easily start new games with them, and can rematch the same players when a game ends.
+R14: New games are started by ticking opponents in a list of every player, which can also be searched. Players can star others as friends, who are listed first, and can rematch the same players when a game ends.
 
 R15: Database: Neon Postgres (free tier), set up through the Vercel Marketplace integration. Access goes through the Drizzle ORM, with schema migrations kept in the repo and applied automatically on each deploy.
 

@@ -1,8 +1,7 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, ne } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FriendsPanel } from "@/components/FriendsPanel";
-import { NewGameForm } from "@/components/NewGameForm";
+import { PlayerPicker } from "@/components/PlayerPicker";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { friendships, users } from "@/lib/db/schema";
@@ -13,16 +12,18 @@ export default async function Home() {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
 
-  const [games, version, friends] = await Promise.all([
+  const [games, version, everyone, friendRows] = await Promise.all([
     listGames(db(), me.id),
     homeVersion(db(), me.id),
     db()
       .select({ id: users.id, username: users.username, displayName: users.displayName })
-      .from(friendships)
-      .innerJoin(users, eq(users.id, friendships.friendId))
-      .where(eq(friendships.userId, me.id))
+      .from(users)
+      .where(ne(users.id, me.id))
       .orderBy(asc(users.username)),
+    db().select({ id: friendships.friendId }).from(friendships).where(eq(friendships.userId, me.id)),
   ]);
+  const friendIds = new Set(friendRows.map((f) => f.id));
+  const players = everyone.map((u) => ({ ...u, isFriend: friendIds.has(u.id) }));
   const active = games.filter((g) => g.status === "active");
   const finished = games.filter((g) => g.status === "finished").slice(0, 10);
 
@@ -79,8 +80,7 @@ export default async function Home() {
         )}
       </section>
 
-      <NewGameForm friends={friends} />
-      <FriendsPanel friends={friends} />
+      <PlayerPicker players={players} />
     </div>
   );
 }

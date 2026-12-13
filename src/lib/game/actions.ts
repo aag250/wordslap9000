@@ -89,24 +89,13 @@ export async function resignAction(gameId: string): Promise<ActionState> {
 
 // ---------------------------------------------------------------- starting games
 
-/** Form action: start a game with the chosen friends and/or typed usernames. */
+/** Form action: start a game with the players ticked in the player list (`player` = user ids). */
 export async function newGameAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const me = await requireUser();
-  const typed = String(form.get("usernames") ?? "")
-    .split(/[\s,]+/)
-    .map((u) => u.trim().toLowerCase())
-    .filter(Boolean);
-  const friendIds = form.getAll("friend").map(String);
-
-  const found = typed.length
-    ? await db().select({ id: users.id, username: users.username }).from(users).where(inArray(users.username, typed))
-    : [];
-  const missing = typed.filter((u) => !found.some((f) => f.username === u));
-  if (missing.length) return { error: `No such player: ${missing.join(", ")}` };
-
-  const others = [...new Set([...friendIds, ...found.map((f) => f.id)])].filter((id) => id !== me.id);
+  const others = [...new Set(form.getAll("player").map(String))].filter((id) => id !== me.id);
   if (others.length + 1 < MIN_PLAYERS) return { error: "Choose at least one opponent." };
   if (others.length + 1 > MAX_PLAYERS) return { error: `At most ${MAX_PLAYERS} players in a game.` };
+  if (!others.every((id) => z.uuid().safeParse(id).success)) return { error: "Unknown player." };
   const known = await db().select({ id: users.id }).from(users).where(inArray(users.id, others));
   if (known.length !== others.length) return { error: "Unknown player." };
 
@@ -125,16 +114,13 @@ export async function rematchAction(gameId: string): Promise<void> {
 
 // ---------------------------------------------------------------- friends
 
-export async function addFriendAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+export async function addFriendAction(friendId: string): Promise<void> {
   const me = await requireUser();
-  const username = String(form.get("username") ?? "").trim().toLowerCase();
-  if (!username) return { error: "Enter a username." };
-  const [friend] = await db().select({ id: users.id }).from(users).where(eq(users.username, username));
-  if (!friend) return { error: `No such player: ${username}` };
-  if (friend.id === me.id) return { error: "That's you!" };
-  await db().insert(friendships).values({ userId: me.id, friendId: friend.id }).onConflictDoNothing();
+  if (friendId === me.id || !z.uuid().safeParse(friendId).success) return;
+  const [friend] = await db().select({ id: users.id }).from(users).where(eq(users.id, friendId));
+  if (!friend) return;
+  await db().insert(friendships).values({ userId: me.id, friendId }).onConflictDoNothing();
   revalidatePath("/");
-  return { message: `Added ${username}.` };
 }
 
 export async function removeFriendAction(friendId: string): Promise<void> {

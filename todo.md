@@ -1,5 +1,3 @@
-* Since we have very few players, intead of searching by username, have a list that the user can both search or just select from. 
-
 * Investigate the feasibility of making this a stand-alone android app. Remember that I don't want to actually pay for anything. 
 
 * When starting a game, provide an option to use our "standard" board layout, or a randomized one. The randomized layout has the same distribution of bonus spaces, just in a random location. See if there are any algorithms or statistical distributions that provide a "uniform" layout. Also maintain a rule that on the first turn, there are no bonus tiles for words less than length 4. 
