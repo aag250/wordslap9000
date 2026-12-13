@@ -71,8 +71,8 @@ O4: Alerts for "it's your turn", by web push or email.
 
 ## Resources: 
 
-- Github repo: https://github.com/aag250/wordslap git@github.com:aag250/wordslap.git
-- Vercel: TBD
+- Github repo: https://github.com/aag250/wordslap9000 (git@github.com:aag250/wordslap9000.git). The older aag250/wordslap repo is not used.
+- Vercel: https://vercel.com/aag-bcc1/wordslap9000, live at https://wordslap9000.vercel.app
 - Google auth: not used for now (see O1)
 
 ## Decisions log
