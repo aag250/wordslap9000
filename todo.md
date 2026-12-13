@@ -9,3 +9,13 @@
 * In the game view, the player section has three rows: name, score, nmber of tiles remaining. Instead of displaying a number for tiles remaining, display tiny little tile icons, which are filled-in for present tiles, and "empty" when the player has a less-than-full rack. 
 
 * On mobile, there should be no vertical scroll. Right now, the player can scroll the entire pane down see the list of words played. Instead, make that a separate pane that scrolls independently. Or, if there isn't enough room, a separate window entirely. Like it could have a preview of the last couple lines, and clicking on it expands a new window in the foreground. 
+
+* Build player statistics (R11). The data is already recorded: every move and challenge is stored. Needs a stats page, overall and per opponent.
+
+* Build the dictionary-change screens (O3): propose adding or removing a word from a game, every player in that game agrees, and an admin page to see and revoke changes. The database tables, and challenges respecting agreed changes, already exist.
+
+* Make sure the admin account `anthony` is registered on the live site (sign-up is open, so anyone could take the name).
+
+* Admin: a way to delete users. The test accounts test_ann, test_ben, test_cyn and test_dee were created on the live site for testing and can't be removed yet.
+
+* Decide whether people outside a game can view it by its link. Right now any logged-in user with the link sees the board, scores and move log (never racks or the bag) but can't act.
