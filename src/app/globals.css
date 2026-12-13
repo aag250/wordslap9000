@@ -270,3 +270,14 @@ button.star:not(.on) { color: #b9b3a3; }
   border: 1px solid #c9b27a; box-sizing: border-box;
 }
 .rack-count i.full { background: #f3d58a; border-color: #b8933a; }
+
+/* ---------- stats ---------- */
+.stats-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.stats-table th, .stats-table td { padding: 0.4rem 0.3rem; text-align: right; }
+.stats-table th:first-child, .stats-table td:first-child { text-align: left; }
+.stats-table thead th { color: var(--muted); font-weight: 600; border-bottom: 1px solid #e4e0d6; }
+.stats-table tbody tr + tr td { border-top: 1px solid #f0ece3; }
+.stats-table tr.me td { font-weight: 700; }
+dl.stats { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; margin: 0; }
+dl.stats dt { color: var(--muted); }
+dl.stats dd { margin: 0; text-align: right; font-weight: 600; }

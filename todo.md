@@ -1,5 +1,3 @@
-* Build player statistics (R11). The data is already recorded: every move and challenge is stored. Needs a stats page, overall and per opponent.
-
 * Build the dictionary-change screens (O3): propose adding or removing a word from a game, every player in that game agrees, and an admin page to see and revoke changes. The database tables, and challenges respecting agreed changes, already exist.
 
 * Admin: a way to delete users. The test accounts test_ann, test_ben, test_cyn and test_dee were created on the live site for testing and can't be removed yet.

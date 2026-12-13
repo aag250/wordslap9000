@@ -10,6 +10,7 @@ import type { Db } from "../db/index.ts";
 import { gamePlayers, games, moves, users, type BoardState, type Placement, type Tile } from "../db/schema.ts";
 import { TURN_TIMEOUT_DAYS } from "../config.ts";
 import { LAYOUT, randomLayout, type Layout, type Premium } from "./board.ts";
+import { computeStats, leaderboard, type LeaderboardRow, type PlayerStats, type StatsGame } from "./stats.ts";
 import {
   GameError,
   newGame,
@@ -376,3 +377,57 @@ export async function gamePlayerIds(db: Db, gameId: string): Promise<string[]> {
 }
 
 export type { Placement };
+
+// ---------------------------------------------------------------- statistics (R11)
+
+async function statsGamesFor(db: Db, gameIds: string[]): Promise<StatsGame[]> {
+  if (gameIds.length === 0) return [];
+  const rows = await db
+    .select({
+      gameId: gamePlayers.gameId,
+      userId: gamePlayers.userId,
+      placing: gamePlayers.placing,
+      score: gamePlayers.score,
+      status: games.status,
+    })
+    .from(gamePlayers)
+    .innerJoin(games, eq(games.id, gamePlayers.gameId))
+    .where(inArray(gamePlayers.gameId, gameIds));
+  const byGame = new Map<string, StatsGame>();
+  for (const r of rows) {
+    const g = byGame.get(r.gameId) ?? { gameId: r.gameId, finished: r.status === "finished", players: [] };
+    g.players.push({ userId: r.userId, placing: r.placing, score: r.score });
+    byGame.set(r.gameId, g);
+  }
+  return [...byGame.values()];
+}
+
+/** Detailed statistics for one player, from every game they've been in. */
+export async function getPlayerStats(db: Db, userId: string): Promise<PlayerStats> {
+  const mine = await db.select({ gameId: gamePlayers.gameId }).from(gamePlayers).where(eq(gamePlayers.userId, userId));
+  const ids = mine.map((m) => m.gameId);
+  if (ids.length === 0) return computeStats(userId, [], []);
+  const [statsGames, statsMoves] = await Promise.all([
+    statsGamesFor(db, ids),
+    db
+      .select({
+        gameId: moves.gameId,
+        seq: moves.seq,
+        userId: moves.userId,
+        type: moves.type,
+        score: moves.score,
+        words: moves.words,
+        usedAllTiles: moves.usedAllTiles,
+        targetSeq: moves.targetSeq,
+      })
+      .from(moves)
+      .where(inArray(moves.gameId, ids)),
+  ]);
+  return computeStats(userId, statsGames, statsMoves);
+}
+
+/** Win/loss/draw results for everyone, from finished games. */
+export async function getLeaderboard(db: Db): Promise<LeaderboardRow[]> {
+  const finished = await db.select({ id: games.id }).from(games).where(eq(games.status, "finished"));
+  return leaderboard(await statsGamesFor(db, finished.map((g) => g.id)));
+}

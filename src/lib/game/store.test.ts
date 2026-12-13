@@ -6,8 +6,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { and, eq } from "drizzle-orm";
 import * as schema from "../db/schema.ts";
 import type { Db } from "../db/index.ts";
-import { challenge, pass, play, type GameState } from "./engine.ts";
-import { createGame, expireIfStale, getGameView, listGames, runGameAction } from "./store.ts";
+import { challenge, pass, play, resign, type GameState } from "./engine.ts";
+import { createGame, expireIfStale, getGameView, getLeaderboard, getPlayerStats, listGames, runGameAction } from "./store.ts";
 import { LAYOUT } from "./board.ts";
 
 let db: Db;
@@ -66,6 +66,30 @@ describe("store", () => {
     assert.deepEqual(view.recentMoves.map((m) => m.type), ["challenge_won", "play"]);
     assert.deepEqual(view.recentMoves[0]!.invalidWords, ["CXT"]);
     assert.equal(view.moveCount, 2);
+  });
+
+  test("player stats and leaderboard come from stored moves and placings", async () => {
+    const id = await db.transaction((tx) => createGame(tx as unknown as Db, carol, [bob]));
+    const view = (await getGameView(db, id, carol))!;
+    const first = view.players[view.turnSeat]!.userId;
+    const second = first === carol ? bob : carol;
+    await setRack(id, first, "CATSQQQ");
+    await as(id, first, (s, seat) =>
+      play(s, seat, [..."CATS"].map((letter, i) => ({ row: 7, col: 6 + i, letter, blank: false }))),
+    );
+    await as(id, second, (s, seat) => resign(s, seat));
+
+    const st = await getPlayerStats(db, first);
+    assert.equal(st.plays, 1);
+    assert.equal(st.points, 12);
+    assert.deepEqual(st.bestPlay?.words, ["CATS"]);
+    assert.ok(st.games >= 1 && st.results.wins >= 1);
+    const vs = st.opponents.find((o) => o.userId === second)!;
+    assert.ok(vs.wins >= 1);
+
+    const board = await getLeaderboard(db);
+    const row = board.find((r) => r.userId === second)!;
+    assert.ok(row.losses >= 1);
   });
 
   test("a random board is saved with the game and used for scoring", async () => {

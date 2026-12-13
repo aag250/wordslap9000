@@ -45,7 +45,7 @@ R9: Designed for phones first: it must display and play well on a phone screen (
 
 R10: TypeScript is the primary language.
 
-R11: Detailed statistics for each player. Every move and challenge is stored as a single, unchanging record, and stats are worked out from those records. Examples: wins/losses/draws overall and per opponent, average and best score, best play (word and points), number of 7-tile bonuses, challenge success rate, and average points per turn. Plays that were challenged off don't count.
+R11: Detailed statistics for each player. Every move and challenge is stored as a single, unchanging record, and stats are worked out from those records. Examples: wins/losses/draws overall and per opponent, average and best score, best play (word and points), number of 7-tile bonuses, challenge success rate, and average points per turn. Plays that were challenged off don't count. A Stats page lists everyone's results, and each player has a page with their full statistics.
 
 R12: Players can have several games going at once. The home page lists them, games where it's your turn first, then finished games.
 
