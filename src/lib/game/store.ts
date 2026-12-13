@@ -4,7 +4,8 @@
  *
  * Imports use relative paths with .ts extensions so Node's test runner can load this file directly.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { gamePlayers, games, moves, users, type BoardState, type Placement, type Tile } from "../db/schema.ts";
 import { TURN_TIMEOUT_DAYS } from "../config.ts";
@@ -295,6 +296,31 @@ export async function listGames(db: Db, userId: string): Promise<GameSummary[]> 
       Number(b.isMyTurn) - Number(a.isMyTurn) ||
       b.lastMoveAt.getTime() - a.lastMoveAt.getTime(),
   );
+}
+
+/**
+ * A short fingerprint of the user's games list. It changes whenever one of their games
+ * is created, moves on, or ends; the home page polls it to know when to refresh.
+ */
+export async function homeVersion(db: Db, userId: string): Promise<string> {
+  const rows = await db
+    .select({ id: games.id, moveCount: games.moveCount, status: games.status })
+    .from(gamePlayers)
+    .innerJoin(games, eq(games.id, gamePlayers.gameId))
+    .where(eq(gamePlayers.userId, userId))
+    .orderBy(games.id);
+  const text = rows.map((r) => `${r.id}:${r.moveCount}:${r.status}`).join(",");
+  return createHash("sha1").update(text).digest("base64url").slice(0, 16);
+}
+
+/** How many active games the user is in, other than `exceptGameId`. */
+export async function otherActiveGameCount(db: Db, userId: string, exceptGameId: string): Promise<number> {
+  const rows = await db
+    .select({ id: games.id })
+    .from(gamePlayers)
+    .innerJoin(games, eq(games.id, gamePlayers.gameId))
+    .where(and(eq(gamePlayers.userId, userId), eq(games.status, "active"), ne(games.id, exceptGameId)));
+  return rows.length;
 }
 
 /** The other players in a game, for "rematch". */

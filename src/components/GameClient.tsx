@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import type { Placement, Tile } from "@/lib/db/schema";
 import { BOARD_SIZE, CENTER, LAYOUT } from "@/lib/game/board";
 import { analyzePlay, GameError } from "@/lib/game/engine";
@@ -25,6 +26,25 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 /** A tile the player has put on the board but not yet played. */
 type Draft = { row: number; col: number; rackIndex: number; letter: string };
 
+/** What is being dragged: a tile from the rack, or one already put on the board this turn. */
+type DragSource = { kind: "rack" | "draft"; rackIndex: number };
+
+/** Where a dragged tile would land. */
+type DropTarget = { kind: "square"; row: number; col: number } | { kind: "rack"; pos: number | null };
+
+/** Movement (px) before a press becomes a drag rather than a tap. */
+const DRAG_THRESHOLD = 8;
+
+function dropTargetAt(x: number, y: number): DropTarget | null {
+  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+  const sq = el?.closest<HTMLElement>("[data-row]");
+  if (sq) return { kind: "square", row: Number(sq.dataset.row), col: Number(sq.dataset.col) };
+  const slot = el?.closest<HTMLElement>("[data-rack-pos]");
+  if (slot) return { kind: "rack", pos: Number(slot.dataset.rackPos) };
+  if (el?.closest("[data-rack]")) return { kind: "rack", pos: null };
+  return null;
+}
+
 export function GameClient({ view }: { view: GameView }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
@@ -44,22 +64,11 @@ export function GameClient({ view }: { view: GameView }) {
     setExchanging(null);
   }, [view.moveCount, view.myRack]);
 
-  // Poll for other players' moves while the page is visible.
-  useEffect(() => {
-    if (view.status !== "active") return;
-    const timer = setInterval(async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch(`/api/game/${view.id}/version`, { cache: "no-store" });
-        if (!res.ok) return;
-        const { moveCount } = (await res.json()) as { moveCount: number };
-        if (moveCount !== view.moveCount) router.refresh();
-      } catch {
-        // Offline for a moment; try again next tick.
-      }
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [view.id, view.moveCount, view.status, router]);
+  // Drag and drop (pointer events, so it works with touch as well as a mouse).
+  const [ghost, setGhost] = useState<{ tile: Tile; x: number; y: number } | null>(null);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const suppressClick = useRef(false);
+  const ghostSource = useRef<number | null>(null);
 
   const placedIdx = new Set(drafts.map((d) => d.rackIndex));
   const placements: Placement[] = drafts.map((d) => ({
@@ -85,9 +94,75 @@ export function GameClient({ view }: { view: GameView }) {
     setStatus(undefined);
     startTransition(async () => {
       const result = await fn();
+      if (result?.goHome) {
+        router.push("/");
+        return;
+      }
       setStatus(result);
       if (!result?.error) router.refresh();
     });
+  }
+
+  function moveInRack(rackIndex: number, pos: number) {
+    const without = order.filter((i) => i !== rackIndex);
+    without.splice(Math.min(pos, without.length), 0, rackIndex);
+    setOrder(without);
+  }
+
+  function drop(src: DragSource, target: DropTarget | null) {
+    if (target?.kind === "square") {
+      const { row, col } = target;
+      if (!view.isMyTurn || view.board[row]![col] || draftAt(row, col)) return;
+      const others = drafts.filter((d) => d.rackIndex !== src.rackIndex);
+      const moving = drafts.find((d) => d.rackIndex === src.rackIndex);
+      const tile = view.myRack[src.rackIndex]!;
+      if (moving) setDrafts([...others, { ...moving, row, col }]);
+      else if (tile.blank) setBlankFor({ row, col, rackIndex: src.rackIndex });
+      else setDrafts([...others, { row, col, rackIndex: src.rackIndex, letter: tile.letter }]);
+      return;
+    }
+    // Dropped anywhere else: a tile from the board goes back to the rack.
+    if (src.kind === "draft") setDrafts(drafts.filter((d) => d.rackIndex !== src.rackIndex));
+    if (target?.kind === "rack" && target.pos !== null) moveInRack(src.rackIndex, target.pos);
+  }
+
+  function startDrag(e: React.PointerEvent, src: DragSource) {
+    if (exchanging || busy || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const draft = drafts.find((d) => d.rackIndex === src.rackIndex);
+    const rackTile = view.myRack[src.rackIndex]!;
+    const tile: Tile = src.kind === "draft" && draft ? { letter: draft.letter, blank: rackTile.blank } : rackTile;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let active = false;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
+        active = true;
+        setSelected(null);
+      }
+      ev.preventDefault();
+      setGhost({ tile, x: ev.clientX, y: ev.clientY });
+      const t = dropTargetAt(ev.clientX, ev.clientY);
+      setHoverKey(t?.kind === "square" ? `${t.row}-${t.col}` : null);
+    };
+    const finish = (ev: PointerEvent | null) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      setGhost(null);
+      setHoverKey(null);
+      if (!active || !ev) return;
+      // The browser follows pointerup with a click; don't treat it as a tap.
+      suppressClick.current = true;
+      setTimeout(() => (suppressClick.current = false), 0);
+      drop(src, dropTargetAt(ev.clientX, ev.clientY));
+    };
+    const onUp = (ev: PointerEvent) => finish(ev);
+    const onCancel = () => finish(null);
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
   }
 
   function onSquare(row: number, col: number) {
@@ -123,6 +198,9 @@ export function GameClient({ view }: { view: GameView }) {
 
   return (
     <div className="game stack">
+      {view.status === "active" && (
+        <AutoRefresh endpoint={`/api/game/${view.id}/version`} version={String(view.moveCount)} intervalMs={POLL_MS} />
+      )}
       <Scoreboard view={view} />
 
       <div className="board" role="grid" aria-label="Board">
@@ -138,10 +216,19 @@ export function GameClient({ view }: { view: GameView }) {
               tile ? "filled" : "",
               draft ? "draft" : "",
               lastPlay.has(r * BOARD_SIZE + c) ? "last" : "",
+              hoverKey === `${r}-${c}` ? "drop-target" : "",
             ].join(" ");
             const shown: Tile | null = tile ?? (draft ? { letter: draft.letter, blank: view.myRack[draft.rackIndex]!.blank } : null);
             return (
-              <button key={`${r}-${c}`} className={cls} onClick={() => onSquare(r, c)} aria-label={`row ${r + 1} column ${c + 1}`}>
+              <button
+                key={`${r}-${c}`}
+                className={cls}
+                data-row={r}
+                data-col={c}
+                onClick={() => !suppressClick.current && onSquare(r, c)}
+                onPointerDown={draft ? (e) => startDrag(e, { kind: "draft", rackIndex: draft.rackIndex }) : undefined}
+                aria-label={`row ${r + 1} column ${c + 1}`}
+              >
                 {shown ? <TileFace tile={shown} /> : <span className="premium">{r === CENTER && c === CENTER ? "★" : premium ?? ""}</span>}
               </button>
             );
@@ -174,13 +261,27 @@ export function GameClient({ view }: { view: GameView }) {
           </p>
 
           {me && me.status === "active" && (
-            <div className="rack">
-              {order.map((i) => {
+            <div className="rack" data-rack>
+              {order.map((i, pos) => {
                 const tile = view.myRack[i]!;
-                if (placedIdx.has(i)) return <span key={i} className="rack-slot" />;
-                const cls = ["rack-tile", selected === i ? "selected" : "", exchanging?.has(i) ? "selected" : ""].join(" ");
+                if (placedIdx.has(i)) return <span key={i} className="rack-slot" data-rack-pos={pos} />;
+                const cls = [
+                  "rack-tile",
+                  selected === i ? "selected" : "",
+                  exchanging?.has(i) ? "selected" : "",
+                  ghost && !drafts.some((d) => d.rackIndex === i) && ghostSource.current === i ? "dragging" : "",
+                ].join(" ");
                 return (
-                  <button key={i} className={cls} onClick={() => onRackTile(i)}>
+                  <button
+                    key={i}
+                    className={cls}
+                    data-rack-pos={pos}
+                    onClick={() => !suppressClick.current && onRackTile(i)}
+                    onPointerDown={(e) => {
+                      ghostSource.current = i;
+                      startDrag(e, { kind: "rack", rackIndex: i });
+                    }}
+                  >
                     <TileFace tile={tile} />
                   </button>
                 );
@@ -275,6 +376,12 @@ export function GameClient({ view }: { view: GameView }) {
       <p>
         <Link href="/">← All games</Link>
       </p>
+
+      {ghost && (
+        <div className="drag-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden>
+          <TileFace tile={ghost.tile} />
+        </div>
+      )}
 
       {blankFor && (
         <div className="overlay" onClick={() => setBlankFor(null)}>

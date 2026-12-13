@@ -10,9 +10,9 @@ import { db, withTransaction } from "@/lib/db";
 import { friendships, users } from "@/lib/db/schema";
 import { loadWordChecker } from "./dictionary";
 import { GameError, acceptEnd, challenge, exchange, pass, play, resign, type ActionResult, type GameState } from "./engine";
-import { createGame, gamePlayerIds, runGameAction } from "./store";
+import { createGame, gamePlayerIds, otherActiveGameCount, runGameAction } from "./store";
 
-export type ActionState = { error?: string; message?: string } | undefined;
+export type ActionState = { error?: string; message?: string; goHome?: boolean } | undefined;
 
 async function requireUser() {
   const me = await getCurrentUser();
@@ -24,7 +24,7 @@ async function requireUser() {
 async function gameAction(
   gameId: string,
   fn: (state: GameState, seat: number, isValid: (w: string) => boolean) => ActionResult,
-  needsDictionary = false,
+  { needsDictionary = false, endsTurn = false } = {},
 ): Promise<ActionState> {
   const me = await requireUser();
   if (!z.uuid().safeParse(gameId).success) return { error: "Game not found." };
@@ -35,6 +35,11 @@ async function gameAction(
     const last = result.moves.find((m) => m.type === "challenge_won" || m.type === "challenge_lost");
     if (last?.type === "challenge_won") return { message: `Challenge successful: ${last.invalidWords!.join(", ")} not allowed.` };
     if (last?.type === "challenge_lost") return { message: "Challenge failed: every word is valid. You lose a turn." };
+    // After finishing a turn, go back to the games list if other games are waiting.
+    if (endsTurn && (await otherActiveGameCount(db(), me.id, gameId)) > 0) {
+      revalidatePath("/");
+      return { goHome: true };
+    }
     return undefined;
   } catch (e) {
     if (e instanceof GameError) return { error: e.message };
@@ -57,21 +62,21 @@ const placementsSchema = z
 export async function playAction(gameId: string, placements: unknown): Promise<ActionState> {
   const parsed = placementsSchema.safeParse(placements);
   if (!parsed.success) return { error: "Invalid tile placement." };
-  return gameAction(gameId, (s, seat) => play(s, seat, parsed.data));
+  return gameAction(gameId, (s, seat) => play(s, seat, parsed.data), { endsTurn: true });
 }
 
 export async function exchangeAction(gameId: string, letters: unknown): Promise<ActionState> {
   const parsed = z.array(z.string().regex(/^([A-Z]|\?)$/)).min(1).max(7).safeParse(letters);
   if (!parsed.success) return { error: "Choose tiles to exchange." };
-  return gameAction(gameId, (s, seat) => exchange(s, seat, parsed.data));
+  return gameAction(gameId, (s, seat) => exchange(s, seat, parsed.data), { endsTurn: true });
 }
 
 export async function passAction(gameId: string): Promise<ActionState> {
-  return gameAction(gameId, (s, seat) => pass(s, seat));
+  return gameAction(gameId, (s, seat) => pass(s, seat), { endsTurn: true });
 }
 
 export async function challengeAction(gameId: string): Promise<ActionState> {
-  return gameAction(gameId, (s, seat, isValid) => challenge(s, seat, isValid), true);
+  return gameAction(gameId, (s, seat, isValid) => challenge(s, seat, isValid), { needsDictionary: true });
 }
 
 export async function acceptEndAction(gameId: string): Promise<ActionState> {

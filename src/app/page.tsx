@@ -6,14 +6,16 @@ import { NewGameForm } from "@/components/NewGameForm";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { friendships, users } from "@/lib/db/schema";
-import { listGames } from "@/lib/game/store";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { homeVersion, listGames } from "@/lib/game/store";
 
 export default async function Home() {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
 
-  const [games, friends] = await Promise.all([
+  const [games, version, friends] = await Promise.all([
     listGames(db(), me.id),
+    homeVersion(db(), me.id),
     db()
       .select({ id: users.id, username: users.username, displayName: users.displayName })
       .from(friendships)
@@ -26,6 +28,7 @@ export default async function Home() {
 
   return (
     <div className="stack">
+      <AutoRefresh endpoint="/api/home/version" version={version} intervalMs={8000} />
       <h1>Hi, {me.displayName}</h1>
 
       <section className="card stack">

@@ -12,5 +12,5 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!/^[0-9a-f-]{36}$/.test(id)) return new Response(null, { status: 404 });
   const [row] = await db().select({ moveCount: games.moveCount }).from(games).where(eq(games.id, id));
   if (!row) return new Response(null, { status: 404 });
-  return Response.json(row, { headers: { "cache-control": "no-store" } });
+  return Response.json({ version: String(row.moveCount) }, { headers: { "cache-control": "no-store" } });
 }
