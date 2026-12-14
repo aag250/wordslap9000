@@ -50,6 +50,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: claude
+          show_full_output: true # temporary: debugging a failed first run
           additional_permissions: |
             actions: read
           # Let Claude run the project's checks (typecheck, tests, build) before opening a PR.
