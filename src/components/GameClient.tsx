@@ -70,6 +70,11 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
   const [selectedState, setSelected] = useState<number | null>(null);
   const [exchangingState, setExchanging] = useState<Set<number> | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  // Board zoom: a double-tap on the board toggles it. The rack and buttons stay outside the zoomed area.
+  const [zoomed, setZoomed] = useState(false);
+  const boardArea = useRef<HTMLDivElement>(null);
+  const zoomFocus = useRef<{ row: number; col: number } | null>(null);
+  const lastTap = useRef<{ time: number; row: number; col: number; drafts: Draft[]; selected: number | null } | null>(null);
   const [blankFor, setBlankFor] = useState<{ row: number; col: number; rackIndex: number } | null>(null);
   const stale = seenRackKey !== rackKey;
   if (stale) {
@@ -192,6 +197,41 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
     window.addEventListener("pointercancel", onCancel);
   }
 
+  // Centre the zoomed board on the square that was double-tapped.
+  useEffect(() => {
+    const area = boardArea.current;
+    if (!area) return;
+    if (!zoomed) {
+      area.scrollTo(0, 0);
+      return;
+    }
+    const f = zoomFocus.current;
+    const sq = f && area.querySelector<HTMLElement>(`[data-row="${f.row}"][data-col="${f.col}"]`);
+    if (!sq) return;
+    const a = area.getBoundingClientRect();
+    const q = sq.getBoundingClientRect();
+    area.scrollTo(
+      area.scrollLeft + q.left - a.left - (a.width - q.width) / 2,
+      area.scrollTop + q.top - a.top - (a.height - q.height) / 2,
+    );
+  }, [zoomed]);
+
+  /** A tap on a square. Two quick taps on the same square zoom instead, and undo the first tap's effect. */
+  function tapSquare(row: number, col: number) {
+    const now = Date.now();
+    const prev = lastTap.current;
+    if (prev && now - prev.time < 350 && prev.row === row && prev.col === col) {
+      lastTap.current = null;
+      setDrafts(prev.drafts);
+      setSelected(prev.selected);
+      zoomFocus.current = { row, col };
+      setZoomed(!zoomed);
+      return;
+    }
+    lastTap.current = { time: now, row, col, drafts, selected };
+    onSquare(row, col);
+  }
+
   function onSquare(row: number, col: number) {
     if (!canArrange || exchanging) return;
     const draft = draftAt(row, col);
@@ -210,6 +250,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
   }
 
   function onRackTile(i: number) {
+    lastTap.current = null;
     if (exchanging) {
       const next = new Set(exchanging);
       if (next.has(i)) next.delete(i);
@@ -230,7 +271,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
       )}
       <Scoreboard view={view} />
 
-      <div className="board-area">
+      <div className={zoomed ? "board-area zoomed" : "board-area"} ref={boardArea}>
         <div className="board" role="grid" aria-label="Board">
           {Array.from({ length: BOARD_SIZE }, (_, r) =>
             Array.from({ length: BOARD_SIZE }, (_, c) => {
@@ -253,7 +294,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                   className={cls}
                   data-row={r}
                   data-col={c}
-                  onClick={() => !suppressClick.current && onSquare(r, c)}
+                  onClick={() => !suppressClick.current && tapSquare(r, c)}
                   onPointerDown={draft ? (e) => startDrag(e, { kind: "draft", rackIndex: draft.rackIndex }) : undefined}
                   aria-label={`row ${r + 1} column ${c + 1}`}
                 >
@@ -333,7 +374,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                       : "Not your turn"}
                 </button>
                 {drafts.length > 0 ? (
-                  <button className="secondary" onClick={() => setDrafts([])}>Recall</button>
+                  <button className="secondary" onClick={() => { lastTap.current = null; setDrafts([]); }}>Recall</button>
                 ) : (
                   <button
                     className="secondary"

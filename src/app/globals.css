@@ -88,6 +88,9 @@ main:has(.game) {
 }
 .game { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .board-area { flex: 1 1 0; min-height: 6rem; container-type: size; display: flex; align-items: flex-start; justify-content: center; }
+/* Zoomed: the board is twice as big and scrolls inside its area; the rack and buttons stay put. */
+.board-area.zoomed { overflow: auto; overscroll-behavior: contain; justify-content: flex-start; }
+.board-area.zoomed .board { width: calc(2.2 * min(100cqw, 100cqh)); flex: none; }
 .controls { display: flex; flex-direction: column; gap: 0.4rem; }
 .controls .card { padding: 0.6rem 0.8rem; }
 
