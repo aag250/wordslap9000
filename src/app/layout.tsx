@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" data-theme={theme}>
       <body>
         <header className="topbar">
-          <Link href="/" className="brand">wordslap</Link>
+          <Link href="/" className="brand">WordSlap9000</Link>
           {me && (
             <nav>
               <Link href="/stats">Stats</Link>
