@@ -14,9 +14,9 @@ When a decision changes how the app works, update `requirements.md`. When work i
 
 ### Automated runs (GitHub Actions)
 
-When running from `.github/workflows/claude.yml` (an issue labelled `claude`, or an `@claude` mention), these replace the push-to-`main` rule below:
+When running from `.github/workflows/claude.yml` (an issue labelled `claude`, or an `@claude` mention), these rules apply instead of the interactive ones below:
 
-- Work on a new branch and open a pull request that links the issue (`Closes #N`). **Never push to `main` and never merge**: the owner reviews and merges, and merging deploys.
+- Work on a new branch and open a pull request that links the issue (`Closes #N`). **Never merge and never turn on auto-merge**: the owner reviews and merges, and merging deploys.
 - Node and `npm ci` are already set up in the runner; don't download Node. Run `npm run typecheck`, `npm test` and `npm run build` before opening the PR. The CI workflow (`.github/workflows/ci.yml`) then runs those plus every browser suite on the PR; when you change behavior a suite checks, update that suite in `e2e/` in the same PR, and add checks for new features.
 - Don't change database migrations that already exist. New ones are fine; they're applied only when the PR is merged and production deploys (preview builds skip migrations).
 - Keep the change to what the issue asks; note anything else you find in the PR description instead.
@@ -24,7 +24,8 @@ When running from `.github/workflows/claude.yml` (an issue labelled `claude`, or
 
 ### Interactive sessions
 
-- **Commit and push to `main` freely; no feature branches.** Every push to `main` deploys to production, so run typecheck, tests and build first.
+- **`main` is protected: every change goes through a pull request that passes CI** (the "Typecheck, tests, build, browser tests" check in `.github/workflows/ci.yml`). The rule applies to admins too; direct pushes to `main` are rejected. Merging deploys to production.
+- In interactive sessions the owner's standing permission still holds: commit freely, push a branch, open a PR with `gh pr create`, and turn on auto-merge with `gh pr merge --auto --squash` so it merges itself once CI is green. Run typecheck, tests and build locally first, and the browser suites touched by the change. If CI fails, fix it on the same branch.
 - **Stage files by name**, never `git add -A`: the owner edits `todo.md` and other files while work is in progress.
 - End commit messages with the `Co-Authored-By` line from the session's attribution instructions.
 - GitHub works over SSH (`git@github.com:aag250/wordslap9000.git`); HTTPS has no credentials on this machine. The old `aag250/wordslap` repo is unused.
