@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { logout } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
+import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,14 +28,16 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const me = await getCurrentUser();
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en">
+    <html lang="en" data-theme={theme}>
       <body>
         <header className="topbar">
           <Link href="/" className="brand">wordslap</Link>
           {me && (
             <nav>
               <Link href="/stats">Stats</Link>
+              <Link href="/settings">Settings</Link>
               {me.isAdmin && <Link href="/admin">Admin</Link>}
               <form action={logout}>
                 <button type="submit" className="link">Log out</button>
