@@ -369,11 +369,16 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                   onClick={() => run(() => playAction(view.id, placements))}
                 >
                   <PlayIcon />
-                  {preview && !("error" in preview)
-                    ? `${view.isMyTurn ? "Play " : ""}${preview.words[0]!.word} · ${preview.score}`
-                    : view.isMyTurn
-                      ? "Play"
-                      : "Not your turn"}
+                  {preview && !("error" in preview) ? (
+                    <>
+                      {`${view.isMyTurn ? "Play " : ""}${preview.words[0]!.word} · `}
+                      <span className="play-score">{preview.score}</span>
+                    </>
+                  ) : view.isMyTurn ? (
+                    "Play"
+                  ) : (
+                    "Not your turn"
+                  )}
                 </button>
                 {drafts.length > 0 ? (
                   <button className="secondary" onClick={() => { lastTap.current = null; setDrafts([]); }}>
