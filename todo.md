@@ -1,1 +1,1 @@
-
+- The `layout` browser suite failed once in CI (PR #15, passed on rerun): at 320×568 the Challenge button or placement hint was missing after tapping a rack tile and then a square. Probably the double-tap zoom timing; make the suite wait for the tile to be placed.

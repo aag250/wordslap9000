@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { NotificationSettings } from "@/components/NotificationSettings";
+import { vapidPublicKey } from "@/lib/push";
 import { setTheme } from "./actions";
 
 export default async function SettingsPage() {
@@ -25,6 +27,7 @@ export default async function SettingsPage() {
         <p className="hint">Saved on this device.</p>
         <button type="submit">Save</button>
       </form>
+      <NotificationSettings publicKey={vapidPublicKey()} />
     </div>
   );
 }

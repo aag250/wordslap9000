@@ -71,4 +71,11 @@ O2: A setting that gives extra points (20% bonus) for funny words. *Shelved: no 
 
 O3: Players can propose adding a word to, or removing one from, the dictionary, from a game's Moves panel. Every player still in that game (not resigned or timed out) must agree; any of them can reject it, which cancels it. Players who need to vote are prompted on the game screen and in their games list. Agreed changes apply to everyone, in every game. The admin can undo (revoke) them from the admin page.
 
-O4: *Dropped:* alerts for "it's your turn" by web push or email. Not worth the effort given the idle pause (R16).
+O4: Push notifications (web push, free; no email). Each device turns them on or off in Settings. A player is notified, never about their own action, when:
+- it's their turn (with what the previous player did);
+- someone starts a game with them;
+- their play is challenged (and the result);
+- someone goes out and they must accept or challenge;
+- a game they're in ends (with the result);
+- a dictionary change in their game needs their vote.
+Tapping a notification opens the game. One notification per game is shown at a time; a newer one replaces it.

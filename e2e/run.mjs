@@ -8,9 +8,24 @@
 //   node e2e/run.mjs picker idle  just these
 //
 // Screenshots go to $E2E_SHOTS (default ./e2e-shots).
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createRequire } from "node:module";
 import { setTimeout as sleep } from "node:timers/promises";
+
+// Push notifications are on in every suite, with throwaway keys (deliveries only go to devices a
+// suite stores; see e2e/push.mjs).
+const VAPID = createRequire(process.cwd() + "/package.json")("web-push").generateVAPIDKeys();
+// web-push only speaks https, so e2e/push.mjs's fake push service gets a throwaway certificate that
+// only the test app trusts.
+const PUSH_CERTS = mkdtempSync(join(tmpdir(), "wordslap-push-"));
+execFileSync("openssl", [
+  "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+  "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+  "-keyout", join(PUSH_CERTS, "key.pem"), "-out", join(PUSH_CERTS, "cert.pem"),
+], { stdio: "ignore" });
 
 const SUITES = [
   "full-game", // a whole game between two players: friends, drag and drop, challenges, definitions, rematch
@@ -26,6 +41,7 @@ const SUITES = [
   "dictui", // dictionary change proposals, votes, admin revoke
   "deluser", // admin deleting users
   "darkmode", // dark mode toggle on the settings page
+  "push", // push notifications: settings control, service worker, deliveries to a fake push service
   "install", // Chrome's installability check (manifest + icons)
 ];
 
@@ -87,9 +103,14 @@ for (const suite of chosen.length ? chosen : SUITES) {
     ]);
     await waitFor("the database", async () => /listening/i.test(db.output));
     if ((await run(process.execPath, ["scripts/migrate.mjs"], { DATABASE_URL })) !== 0) throw new Error("migrations failed");
-    app = start(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { DATABASE_URL });
+    app = start(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
+      DATABASE_URL,
+      VAPID_PUBLIC_KEY: VAPID.publicKey,
+      VAPID_PRIVATE_KEY: VAPID.privateKey,
+      NODE_EXTRA_CA_CERTS: join(PUSH_CERTS, "cert.pem"),
+    });
     await waitFor("the app", async () => (await fetch(`http://localhost:${PORT}/api/health`)).ok);
-    const code = await run(process.execPath, [`e2e/${suite}.mjs`], { E2E_SHOTS: shots });
+    const code = await run(process.execPath, [`e2e/${suite}.mjs`], { E2E_SHOTS: shots, E2E_PUSH_CERTS: PUSH_CERTS });
     results.push({ suite, ok: code === 0, secs: Math.round((Date.now() - started) / 1000) });
   } catch (e) {
     console.error(`${suite}: ${e.message}`);

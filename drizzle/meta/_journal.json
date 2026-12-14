@@ -29,6 +29,13 @@
       "when": 1797174571548,
       "tag": "0003_equal_proteus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797224210281,
+      "tag": "0004_cheerful_supreme_intelligence",
+      "breakpoints": true
     }
   ]
 }

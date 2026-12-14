@@ -261,3 +261,26 @@ describe("store", () => {
     assert.equal((await db.select().from(schema.games).where(eq(schema.games.id, g3a))).length, 1, "other games untouched");
   });
 });
+
+describe("push subscriptions", () => {
+  test("saving, moving a device to another account, and deleting", async () => {
+    const { deleteSubscription, saveSubscription, subscriptionsFor } = await import("../push-subscriptions.ts");
+    const sub = { endpoint: "https://push.example/abc", keys: { p256dh: "k1", auth: "a1" } };
+    await saveSubscription(db, alice, sub);
+    await saveSubscription(db, alice, { ...sub, keys: { p256dh: "k2", auth: "a2" } });
+    let rows = await subscriptionsFor(db, [alice, bob]);
+    assert.deepEqual(rows.map((r) => [r.userId, r.p256dh]), [[alice, "k2"]]);
+
+    // The same phone logged in as Bob now notifies Bob, not Alice.
+    await saveSubscription(db, bob, sub);
+    assert.deepEqual((await subscriptionsFor(db, [alice])).length, 0);
+    assert.deepEqual((await subscriptionsFor(db, [bob])).length, 1);
+
+    // Alice can't remove Bob's device; Bob can.
+    await deleteSubscription(db, sub.endpoint, alice);
+    assert.equal((await subscriptionsFor(db, [bob])).length, 1);
+    await deleteSubscription(db, sub.endpoint, bob);
+    assert.equal((await subscriptionsFor(db, [bob])).length, 0);
+    assert.deepEqual(await subscriptionsFor(db, []), []);
+  });
+});

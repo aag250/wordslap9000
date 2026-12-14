@@ -205,3 +205,20 @@ export const dictionaryOverrideVotes = pgTable(
   },
   (t) => [primaryKey({ columns: [t.overrideId, t.userId] })],
 );
+
+/** A device (browser or installed app) that has turned on push notifications for a user. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The push service URL for this device; unique per device and browser. */
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_idx").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
+);
