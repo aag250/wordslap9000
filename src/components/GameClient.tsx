@@ -250,6 +250,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
   }
 
   function onRackTile(i: number) {
+    lastTap.current = null;
     if (exchanging) {
       const next = new Set(exchanging);
       if (next.has(i)) next.delete(i);
@@ -373,7 +374,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                       : "Not your turn"}
                 </button>
                 {drafts.length > 0 ? (
-                  <button className="secondary" onClick={() => setDrafts([])}>Recall</button>
+                  <button className="secondary" onClick={() => { lastTap.current = null; setDrafts([]); }}>Recall</button>
                 ) : (
                   <button
                     className="secondary"
