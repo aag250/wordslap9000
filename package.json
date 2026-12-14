@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test 'src/**/*.test.ts'",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "test:e2e": "node e2e/run.mjs",
+    "e2e:browser": "playwright-core install chromium-headless-shell"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -27,11 +29,13 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.3",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
+    "playwright-core": "^1.66.0",
     "typescript": "~6.0.3"
   }
 }
