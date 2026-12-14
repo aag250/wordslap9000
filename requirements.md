@@ -61,6 +61,7 @@ R16: Live updates: the open home page and game screen check the server for chang
 R17: After a play, pass or exchange, the player is taken back to the games list if they have other games going.
 
 R18: The move log colors each word once its play can no longer be challenged: green if it's in the dictionary, red if not. Tapping a green word shows its definition from Wiktionary (for inflected forms like plurals, the base word's meaning too).
+R19: Double-tapping the board zooms it in, so tiles are easier to see and arrange; the rack and buttons stay available below it. Double-tapping again zooms back out.
 
 ## Opportunistic goals
 
