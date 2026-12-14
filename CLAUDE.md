@@ -12,6 +12,18 @@ When a decision changes how the app works, update `requirements.md`. When work i
 
 ## Working rules
 
+### Automated runs (GitHub Actions)
+
+When running from `.github/workflows/claude.yml` (an issue labelled `claude`, or an `@claude` mention), these replace the push-to-`main` rule below:
+
+- Work on a new branch and open a pull request that links the issue (`Closes #N`). **Never push to `main` and never merge**: the owner reviews and merges, and merging deploys.
+- Node and `npm ci` are already set up in the runner; don't download Node. Run `npm run typecheck`, `npm test` and `npm run build` before opening the PR, and say in the PR what was and wasn't tested (the browser tests aren't available there).
+- Don't change database migrations that already exist. New ones are fine; they're applied only when the PR is merged and production deploys (preview builds skip migrations).
+- Keep the change to what the issue asks; note anything else you find in the PR description instead.
+- Ask in an issue comment when the request is unclear, rather than guessing at product decisions.
+
+### Interactive sessions
+
 - **Commit and push to `main` freely; no feature branches.** Every push to `main` deploys to production, so run typecheck, tests and build first.
 - **Stage files by name**, never `git add -A`: the owner edits `todo.md` and other files while work is in progress.
 - End commit messages with the `Co-Authored-By` line from the session's attribution instructions.

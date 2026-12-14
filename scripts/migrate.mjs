@@ -1,8 +1,16 @@
-// Applies pending Drizzle migrations. Runs before every build.
+// Applies pending Drizzle migrations. Runs before every build (production deploys only, on Vercel).
 // Skips (without failing the build) when DATABASE_URL is not set, e.g. before Neon is connected.
 const url = process.env.DATABASE_URL;
 if (!url) {
   console.warn("[migrate] DATABASE_URL not set; skipping migrations.");
+  process.exit(0);
+}
+
+// Vercel preview builds (one per PR or branch) must never change the production database: only
+// production deploys migrate. VERCEL_ENV is unset outside Vercel (local development, tests).
+const vercelEnv = process.env.VERCEL_ENV;
+if (vercelEnv && vercelEnv !== "production") {
+  console.warn(`[migrate] ${vercelEnv} build; skipping migrations (only production deploys migrate).`);
   process.exit(0);
 }
 
