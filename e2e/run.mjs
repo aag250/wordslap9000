@@ -25,6 +25,7 @@ const SUITES = [
   "stats", // stats pages
   "dictui", // dictionary change proposals, votes, admin revoke
   "deluser", // admin deleting users
+  "darkmode", // dark mode toggle on the settings page
   "install", // Chrome's installability check (manifest + icons)
 ];
 
