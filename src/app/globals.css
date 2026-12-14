@@ -3,7 +3,7 @@
   --fg: #1d1d1b;
   --accent: #1f4e3d;
   --card: #ffffff;
-  --muted: #6b6b66;
+  --muted: #52524d;
   --error: #b3261e;
   --ok: #1f6b3a;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -89,6 +89,9 @@ main:has(.game) {
 }
 .game { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .board-area { flex: 1 1 0; min-height: 6rem; container-type: size; display: flex; align-items: flex-start; justify-content: center; }
+/* Zoomed: the board is twice as big and scrolls inside its area; the rack and buttons stay put. */
+.board-area.zoomed { overflow: auto; overscroll-behavior: contain; justify-content: flex-start; }
+.board-area.zoomed .board { width: calc(2.2 * min(100cqw, 100cqh)); flex: none; }
 .controls { display: flex; flex-direction: column; gap: 0.4rem; }
 .controls .card { padding: 0.6rem 0.8rem; }
 
@@ -140,8 +143,8 @@ body:has(.game) .brand { font-size: 1.1rem; }
   display: grid;
   grid-template-columns: repeat(15, 1fr);
   gap: 1px;
-  background: #c9c2b0;
-  border: 1px solid #c9c2b0;
+  background: #6b6455;
+  border: 1px solid #6b6455;
   border-radius: 4px;
   width: min(100cqw, 100cqh); /* as big as fits in .board-area, and square */
   touch-action: manipulation;
@@ -150,32 +153,32 @@ body:has(.game) .brand { font-size: 1.1rem; }
   aspect-ratio: 1;
   padding: 0;
   border-radius: 0;
-  background: #ebe6d9;
+  background: #f7f4ec;
   color: #fff;
   display: flex; align-items: center; justify-content: center;
   font-size: 2.6cqi;
   font-weight: 700;
   min-width: 0;
 }
-.sq.p-TW { background: #c2453a; }
-.sq.p-DW { background: #e79a8f; }
-.sq.p-TL { background: #2f6fa8; }
-.sq.p-DL { background: #9cc3e2; }
-.sq.center { color: #7a2a22; font-size: 4cqi; }
+.sq.p-TW { background: #a3241a; }
+.sq.p-DW { background: #f2a89e; color: #4a0d07; }
+.sq.p-TL { background: #1a5390; }
+.sq.p-DL { background: #a9cdea; color: #0a2a4a; }
+.sq.center { color: #5a130d; font-size: 4cqi; }
 .sq.filled, .sq.draft { background: transparent; }
-.premium { opacity: 0.9; }
+.premium { opacity: 1; }
 
 .tile {
   position: relative;
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center;
-  background: #f3d58a; color: #2b2112;
+  background: #f3d58a; color: #000; border: 1px solid #5c4410; box-sizing: border-box;
   border-radius: 3px;
   font-size: 4.2cqi; font-weight: 800;
   box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.15);
 }
-.tile sub { position: absolute; right: 8%; bottom: 4%; font-size: 1.9cqi; font-weight: 600; }
-.tile.blank { color: #8a5a00; }
+.tile sub { position: absolute; right: 8%; bottom: 4%; font-size: 2.3cqi; font-weight: 700; }
+.tile.blank { color: #6b3f00; }
 .sq.draft .tile { background: #ffe9a8; outline: 2px solid var(--accent); outline-offset: -2px; }
 .sq.last .tile { background: #f7c95e; }
 
@@ -183,7 +186,7 @@ body:has(.game) .brand { font-size: 1.1rem; }
 
 .rack { container-type: inline-size; display: flex; gap: 2%; justify-content: center; }
 .rack-tile, .rack-slot { width: 12%; aspect-ratio: 1; padding: 0; background: none; }
-.rack-slot { border: 2px dashed #d5cfbf; border-radius: 6px; }
+.rack-slot { border: 2px dashed #7d7665; border-radius: 6px; }
 .rack-tile .tile { font-size: 7cqi; border-radius: 6px; }
 .rack-tile .tile sub { font-size: 3cqi; }
 .rack-tile.selected .tile { transform: translateY(-15%); outline: 3px solid var(--accent); }
