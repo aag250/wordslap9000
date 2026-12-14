@@ -9,6 +9,16 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { homeVersion, listGames } from "@/lib/game/store";
 import { gamesNeedingMyVote } from "@/lib/game/proposals";
 
+// "You 37 · Ann 14": the viewer first, then everyone else, each labelled with their score.
+function scoreLine(players: { userId: string; displayName: string; score: number }[], meId: string) {
+  const mine = players.filter((p) => p.userId === meId);
+  const others = players.filter((p) => p.userId !== meId);
+  return [
+    ...mine.map((p) => `You ${p.score}`),
+    ...others.map((p) => `${p.displayName} ${p.score}`),
+  ].join(" · ");
+}
+
 export default async function Home() {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
@@ -50,7 +60,7 @@ export default async function Home() {
                 <span className="game-meta">
                   {voteNeeded.has(g.id) && <strong className="vote-needed">vote needed · </strong>}
                   {g.isMyTurn ? "Your turn" : `${g.players.find((p) => p.isTurn)?.displayName ?? "?"}'s turn`} ·{" "}
-                  {g.players.map((p) => p.score).join("–")}
+                  {scoreLine(g.players, me.id)}
                 </span>
               </Link>
             </li>
@@ -73,7 +83,7 @@ export default async function Home() {
                       </span>
                       <span className="game-meta">
                         {voteNeeded.has(g.id) && <strong className="vote-needed">vote needed · </strong>}
-                        {mine?.placing !== 1 ? "Lost" : g.players.filter((p) => p.placing === 1).length > 1 ? "Tied" : "Won"} · {g.players.map((p) => p.score).join("–")}
+                        {mine?.placing !== 1 ? "Lost" : g.players.filter((p) => p.placing === 1).length > 1 ? "Tied" : "Won"} · {scoreLine(g.players, me.id)}
                       </span>
                     </Link>
                   </li>
