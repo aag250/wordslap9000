@@ -73,5 +73,6 @@ npm run db:generate # after editing src/lib/db/schema.ts
 - `src/components/GameClient.tsx`: the game screen. Local tile state refers to rack positions and is **reset during render**, keyed on move count and rack contents. Resetting it in an effect crashed when the rack shrank.
 - `src/components/AutoRefresh.tsx`: polls `/api/home/version` or `/api/game/[id]/version` and refreshes on change. It pauses after 5 idle minutes so Neon can sleep (Neon suspends only after 5 minutes with no queries).
 - `src/lib/definitions.ts`: Wiktionary REST API, called from the browser (CORS open), cached. "Form of" entries also fetch the base word.
+- Push notifications (O4): `src/lib/game/notifications.ts` (pure) decides who is told what; `src/lib/push.ts` sends them after the response (`after()`), using the VAPID keys in the environment, and forgets devices the push service reports gone. Devices are in `push_subscriptions`; the Settings page turns them on (`src/components/NotificationSettings.tsx`, `public/sw.js`). The `push` browser suite delivers to a fake push service over TLS.
 - Moves are stored once and never changed (`moves` table); statistics (R11) are to be worked out from them.
 - Styling is plain CSS in `src/app/globals.css`, phone-first.

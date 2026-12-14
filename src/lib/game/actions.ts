@@ -7,11 +7,20 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@/lib/config";
 import { db, withTransaction } from "@/lib/db";
-import { friendships, games, users } from "@/lib/db/schema";
+import { friendships, gamePlayers, games, users } from "@/lib/db/schema";
+import { notifyLater } from "@/lib/push";
+import { gameNotices, newGameNotices, proposalNotices } from "./notifications";
 import { loadWordChecker } from "./dictionary";
 import { GameError, acceptEnd, challenge, exchange, pass, play, resign, type ActionResult, type GameState } from "./engine";
 import { createGame, gamePlayerIds, otherActiveGameCount, runGameAction } from "./store";
 import { agreeToChange, proposeChange, rejectChange, revokeChange, type ChangeAction } from "./proposals";
+
+/** Display names by user id, for notification text. */
+async function namesOf(ids: string[]): Promise<(id: string) => string> {
+  const rows = ids.length ? await db().select({ id: users.id, name: users.displayName }).from(users).where(inArray(users.id, ids)) : [];
+  const map = new Map(rows.map((r) => [r.id, r.name]));
+  return (id) => map.get(id) ?? "Someone";
+}
 
 export type ActionState = { error?: string; message?: string; goHome?: boolean } | undefined;
 
@@ -31,7 +40,16 @@ async function gameAction(
   if (!z.uuid().safeParse(gameId).success) return { error: "Game not found." };
   try {
     const isValid = needsDictionary ? await loadWordChecker(db()) : () => true;
-    const result = await withTransaction((tx) => runGameAction(tx, gameId, me.id, (s, seat) => fn(s, seat, isValid)));
+    let before: GameState | undefined;
+    const result = await withTransaction((tx) =>
+      runGameAction(tx, gameId, me.id, (s, seat) => {
+        before = structuredClone(s);
+        return fn(s, seat, isValid);
+      }),
+    );
+    notifyLater(async () =>
+      gameNotices(gameId, before!, result.state, result.moves, me.id, await namesOf(result.state.players.map((p) => p.userId))),
+    );
     revalidatePath(`/game/${gameId}`);
     const last = result.moves.find((m) => m.type === "challenge_won" || m.type === "challenge_lost");
     if (last?.type === "challenge_won") return { message: `Challenge successful: ${last.invalidWords!.join(", ")} not allowed.` };
@@ -102,6 +120,7 @@ export async function newGameAction(_prev: ActionState, form: FormData): Promise
 
   const randomBoard = form.get("board") === "random";
   const gameId = await withTransaction((tx) => createGame(tx, me.id, others, { randomBoard }));
+  notifyLater(() => newGameNotices(gameId, me.displayName, others));
   redirect(`/game/${gameId}`);
 }
 
@@ -115,6 +134,7 @@ export async function rematchAction(gameId: string): Promise<void> {
   const newId = await withTransaction((tx) =>
     createGame(tx, me.id, players.filter((id) => id !== me.id), { randomBoard }),
   );
+  notifyLater(() => newGameNotices(newId, me.displayName, players.filter((id) => id !== me.id)));
   redirect(`/game/${newId}`);
 }
 
@@ -156,6 +176,14 @@ export async function proposeWordAction(gameId: string, word: string, action: Ch
   return dictionaryAction(async (meId) => {
     const isValid = await loadWordChecker(db());
     await proposeChange(db(), { gameId, userId: meId, word, action, isValid });
+    notifyLater(async () => {
+      const voters = await db()
+        .select({ userId: gamePlayers.userId })
+        .from(gamePlayers)
+        .where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.status, "active")));
+      const name = (await namesOf([meId]))(meId);
+      return proposalNotices(gameId, name, word.trim().toUpperCase(), action, voters.map((v) => v.userId).filter((id) => id !== meId));
+    });
     return gameId;
   }, `Proposed ${action === "add" ? "adding" : "removing"} ${word.trim().toUpperCase()}.`);
 }
