@@ -1,5 +1,6 @@
 "use client";
 
+import { ExchangeIcon, PassIcon, PlayIcon, RecallIcon, ShuffleIcon } from "./Icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -326,6 +327,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                   disabled={busy || !view.isMyTurn || !preview || "error" in preview}
                   onClick={() => run(() => playAction(view.id, placements))}
                 >
+                  <PlayIcon />
                   {preview && !("error" in preview)
                     ? `${view.isMyTurn ? "Play " : ""}${preview.words[0]!.word} · ${preview.score}`
                     : view.isMyTurn
@@ -333,13 +335,15 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                       : "Not your turn"}
                 </button>
                 {drafts.length > 0 ? (
-                  <button className="secondary" onClick={() => setDrafts([])}>Recall</button>
+                  <button className="secondary" onClick={() => setDrafts([])}>
+                    <RecallIcon /> Recall
+                  </button>
                 ) : (
                   <button
                     className="secondary"
                     onClick={() => setOrder([...order].sort(() => Math.random() - 0.5))}
                   >
-                    Shuffle
+                    <ShuffleIcon /> Shuffle
                   </button>
                 )}
                 {view.isMyTurn && (
@@ -353,10 +357,10 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                         setExchanging(new Set());
                       }}
                     >
-                      Exchange
+                      <ExchangeIcon /> Exchange
                     </button>
                     <button className="secondary" disabled={busy} onClick={() => run(() => passAction(view.id))}>
-                      Pass
+                      <PassIcon /> Pass
                     </button>
                   </>
                 )}
