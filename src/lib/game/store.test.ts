@@ -170,7 +170,10 @@ describe("store", () => {
     const games = await listGames(db, alice);
     assert.ok(games.length >= 2);
     const firstNotMine = games.findIndex((g) => !g.isMyTurn);
-    assert.ok(games.slice(firstNotMine).every((g) => !g.isMyTurn), "your-turn games come first");
+    // -1 means every game is the user's turn, which is also correctly ordered.
+    if (firstNotMine !== -1) {
+      assert.ok(games.slice(firstNotMine).every((g) => !g.isMyTurn), "your-turn games come first");
+    }
   });
 
   test("a player who hasn't moved for 14 days is timed out", async () => {
