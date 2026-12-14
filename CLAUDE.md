@@ -17,7 +17,7 @@ When a decision changes how the app works, update `requirements.md`. When work i
 When running from `.github/workflows/claude.yml` (an issue labelled `claude`, or an `@claude` mention), these replace the push-to-`main` rule below:
 
 - Work on a new branch and open a pull request that links the issue (`Closes #N`). **Never push to `main` and never merge**: the owner reviews and merges, and merging deploys.
-- Node and `npm ci` are already set up in the runner; don't download Node. Run `npm run typecheck`, `npm test` and `npm run build` before opening the PR, and say in the PR what was and wasn't tested (the browser tests aren't available there).
+- Node and `npm ci` are already set up in the runner; don't download Node. Run `npm run typecheck`, `npm test` and `npm run build` before opening the PR. The CI workflow (`.github/workflows/ci.yml`) then runs those plus every browser suite on the PR; when you change behavior a suite checks, update that suite in `e2e/` in the same PR, and add checks for new features.
 - Don't change database migrations that already exist. New ones are fine; they're applied only when the PR is merged and production deploys (preview builds skip migrations).
 - Keep the change to what the issue asks; note anything else you find in the PR description instead.
 - Ask in an issue comment when the request is unclear, rather than guessing at product decisions.
@@ -49,13 +49,14 @@ npm run db:generate # after editing src/lib/db/schema.ts
 - Migrations in `drizzle/` are applied automatically before each Vercel build, against the production database.
 - Any `DATABASE_URL` pointing at `localhost`/`127.0.0.1` uses the plain `pg` driver instead of Neon (`src/lib/db/index.ts`, `scripts/migrate.mjs`), for local development and testing.
 
-### Browser testing (worked well; rebuild in the scratchpad when needed)
+### Browser tests (`e2e/`)
 
-- Local Postgres: `@electric-sql/pglite-socket`'s server (`dist/scripts/server.js --port=54329 --max-connections=30`) with an in-memory DB, then `node scripts/migrate.mjs` and `next start -p 3123` with `DATABASE_URL=postgres://postgres@localhost:54329/postgres`.
-- Browser: `playwright-core` plus `npx playwright-core install chromium-headless-shell` with `PLAYWRIGHT_BROWSERS_PATH` in the scratchpad. Use phone-sized contexts (390×844, `hasTouch`, `isMobile`). Real touch drags can be sent with CDP `Input.dispatchTouchEvent`; idle behavior can be tested with `page.clock`.
+- `npm run build`, then `npm run test:e2e` runs every suite; `node e2e/run.mjs picker layout` runs some. Once per machine: `npm run e2e:browser` (here, set `PLAYWRIGHT_BROWSERS_PATH` to a scratchpad folder). Suites are listed, with what each covers, at the top of `e2e/run.mjs`. CI runs them all on every pull request.
+- The runner gives each suite a fresh in-memory Postgres (`@electric-sql/pglite-socket` on :54329, migrations applied) and its own `next start` on :3123, so suites can assume an empty database and fixed usernames. Shared helpers are in `e2e/pick.mjs`.
+- Suites use phone-sized contexts (390×844, `hasTouch`, `isMobile`). Real touch drags can be sent with CDP `Input.dispatchTouchEvent`; idle behavior can be tested with `page.clock`. A suite fails by throwing or by setting `process.exitCode`.
 - Tests can rig racks, the bag and clocks by updating `game_players.rack`, `games.bag` and `games.last_move_at` directly.
 - PGlite's socket server runs all connections through **one Postgres session**, so it can't isolate concurrent transactions. Test concurrency on production instead.
-- Don't `pkill -f <pattern>` from a Bash command whose own text contains the pattern (it kills the shell). Put kills in a script file.
+- Don't `pkill -f <pattern>` from a Bash command whose own text contains the pattern (it kills the shell). The runner stops its own processes; for anything else, put kills in a script file.
 - Production smoke tests used the accounts `test_ann`, `test_ben`, `test_cyn` and `test_dee`. Their passwords weren't kept; reset them from `/admin` as `anthony` if needed. End by resigning any test games.
 - Use the production domain, never deployment-specific `*-aag-bcc1.vercel.app` URLs. Those are frozen at one build and protected by a Vercel login (a pre-Neon one caused a "server error" scare).
 
