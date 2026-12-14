@@ -50,8 +50,10 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           label_trigger: claude
-          show_full_output: true # temporary: debugging a failed first run
           additional_permissions: |
             actions: read
-          # Let Claude run the project's checks (typecheck, tests, build) before opening a PR.
-          claude_args: '--allowedTools "Bash(npm test),Bash(npm run typecheck),Bash(npm run build),Bash(npm run db:generate),Bash(npm ci),Bash(node --test *)"'
+          # Let Claude run the project's checks (typecheck, tests, build) and open the pull request itself
+          # (by default the action only pushes a branch and posts a "Create PR" link).
+          claude_args: >-
+            --allowedTools "Bash(npm test),Bash(npm run typecheck),Bash(npm run build),Bash(npm run db:generate),Bash(npm ci),Bash(node --test *),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(gh pr merge --auto --squash:*)"
+            --append-system-prompt "When you have changed code for an issue: run npm run typecheck, npm test and npm run build; then open a pull request against main with gh pr create, with a title describing the change and a body that starts with 'Closes #<issue number>', summarizes the change and says what was and wasn't tested. Then run gh pr merge --auto --squash on it, so it merges once CI passes and the owner approves. Never push to main and never merge directly. Put the PR link in your issue comment."

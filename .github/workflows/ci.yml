@@ -1,0 +1,62 @@
+name: CI
+
+# The merge gate for pull requests: typecheck, unit and database tests, a production build, and the
+# browser suites (e2e/run.mjs: every suite against a fresh local database, in phone-sized Chromium).
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck, tests, build, browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit and database tests
+        run: npm test
+
+      - name: Build
+        run: npm run build # no DATABASE_URL here, so migrations are skipped
+
+      - name: Cache the test browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the test browser
+        run: npx playwright-core install --with-deps chromium-headless-shell
+
+      - name: Browser tests
+        run: npm run test:e2e
+        env:
+          E2E_SHOTS: e2e-shots
+
+      - name: Upload screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e-shots/
+          retention-days: 7

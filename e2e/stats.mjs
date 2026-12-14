@@ -1,0 +1,61 @@
+import { createRequire } from "node:module";
+import { chromium } from "playwright-core";
+import { openLog, pickAndStart } from "./pick.mjs";
+const SHOTS = process.env.E2E_SHOTS || "e2e-shots";
+const require = createRequire(process.cwd() + "/package.json");
+const pg = require("pg");
+const db = new pg.Pool({ connectionString: "postgres://postgres@localhost:54329/postgres", max: 1 });
+const q = async (t, v = []) => (await db.query(t, v)).rows;
+const BASE = "http://localhost:3123";
+const check = (c, m) => { if (!c) throw new Error("FAILED: " + m); console.log("✔", m); };
+const b = await chromium.launch();
+async function user(name) {
+  const p = await (await b.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true })).newPage();
+  await p.goto(BASE + "/signup");
+  await p.fill('input[name="username"]', name);
+  await p.fill('input[name="password"]', "secret123");
+  await p.click('button[type="submit"]');
+  await p.waitForURL(BASE + "/");
+  return p;
+}
+const bob = await user("st_bob");
+const amy = await user("st_amy");
+await pickAndStart(amy, ["st_bob"]);
+await amy.waitForURL(/\/game\//);
+const id = amy.url().split("/game/")[1];
+await q("update games set turn_seat=(select seat from game_players gp join users u on u.id=gp.user_id where gp.game_id=$1 and u.username='st_amy') where id=$1", [id]);
+await q("update game_players set rack=$1::jsonb where game_id=$2 and user_id=(select id from users where username='st_amy')", [JSON.stringify([..."JUMPQQQ"].map((l) => ({ letter: l, blank: false }))), id]);
+await amy.reload();
+for (const [l, c] of [["J", 6], ["U", 7], ["M", 8], ["P", 9]]) {
+  await amy.locator(".rack-tile", { hasText: new RegExp(`^${l}`) }).first().click();
+  await amy.getByRole("button", { name: `row 8 column ${c + 1}`, exact: true }).click();
+}
+await amy.locator('button:text-matches("^Play")').click();
+await amy.getByText("Waiting for").waitFor();
+await bob.goto(`${BASE}/game/${id}`);
+bob.on("dialog", (d) => d.accept());
+await openLog(bob);
+await bob.getByRole("button", { name: "Resign" }).click();
+await bob.getByText("Game over").waitFor();
+
+await amy.goto(BASE + "/");
+await amy.getByRole("link", { name: "Stats" }).click();
+await amy.waitForURL(BASE + "/stats");
+const row = await amy.locator(".stats-table tr", { hasText: "st_amy" }).textContent();
+check(/st_amy1100/.test(row.replace(/\s/g, "")), `leaderboard row for amy: ${row}`);
+check(amy.locator(".stats-table tr.me").first() !== null, "own row highlighted");
+check(await amy.evaluate(() => document.documentElement.scrollWidth <= 320), "no sideways scroll at 320px");
+await amy.screenshot({ path: `${SHOTS}/stats.png`, fullPage: true });
+await amy.getByRole("link", { name: "st_amy" }).click();
+await amy.waitForURL(/\/stats\/st_amy/);
+const text = (await amy.locator("main").textContent()).replace(/\s+/g, " ");
+check(/Best play\s*JUMP · 30/.test(text), "best play JUMP · 30 (J8 U1×2? M3 P3, ×2 center)" );
+check(/Won · lost · drawn\s*1 · 0 · 0/.test(text), "1 win");
+check(await amy.locator(".stats-table tr", { hasText: "st_bob" }).count() === 1, "opponent row for bob");
+check(await amy.evaluate(() => document.documentElement.scrollWidth <= 320), "player page fits 320px");
+await amy.screenshot({ path: `${SHOTS}/stats-player.png`, fullPage: true });
+const r404 = await amy.goto(BASE + "/stats/nobody_here");
+check(r404.status() === 404, "unknown player is a 404");
+console.log("ALL STATS CHECKS PASSED");
+await b.close();
+await db.end();
