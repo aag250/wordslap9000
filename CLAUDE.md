@@ -20,6 +20,7 @@ When running from `.github/workflows/claude.yml` (an issue labelled `claude`, or
 - Node and `npm ci` are already set up in the runner; don't download Node. Run `npm run typecheck`, `npm test` and `npm run build` before opening the PR. The CI workflow (`.github/workflows/ci.yml`) then runs those plus every browser suite on the PR; when you change behavior a suite checks, update that suite in `e2e/` in the same PR, and add checks for new features.
 - Don't change database migrations that already exist. New ones are fine; they're applied only when the PR is merged and production deploys (preview builds skip migrations).
 - Keep the change to what the issue asks; note anything else you find in the PR description instead.
+- When CI fails on a `claude/…` PR, `.github/workflows/claude-ci-fix.yml` starts a run to fix it on the same branch: fix the code rather than weakening a test (unless the PR deliberately changes what the test checks), verify with the failed suites (`node e2e/run.mjs <suite>`), end the commit message with `[ci-fix]`, and comment on the PR with what changed. It stops after 3 `[ci-fix]` commits on a PR.
 - Ask in an issue comment when the request is unclear, rather than guessing at product decisions.
 
 ### Interactive sessions
