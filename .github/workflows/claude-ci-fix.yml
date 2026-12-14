@@ -1,0 +1,105 @@
+name: Claude fixes failed CI
+
+# When CI fails on a pull request that Claude opened (a claude/... branch in this repo), Claude reads
+# the failure, fixes it on the same branch and pushes, which runs CI again. At most MAX_ATTEMPTS fix
+# commits per PR (marked "[ci-fix]"); after that it comments and stops.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+concurrency:
+  group: claude-ci-fix-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+env:
+  MAX_ATTEMPTS: 3
+
+jobs:
+  fix:
+    # Only failed runs on Claude's own branches in this repository: never on forks, whose code
+    # mustn't run with this workflow's secrets.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'claude/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      actions: read
+      id-token: write
+    env:
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+          fetch-depth: 0
+
+      - name: Find the PR and count earlier fix attempts
+        id: pr
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -z "$pr" ]; then echo "No open PR for $BRANCH"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Was the PR still at the commit that failed? (If not, a newer CI run will decide.)
+          head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
+          if [ "$head" != "${{ github.event.workflow_run.head_sha }}" ]; then echo "PR moved on"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          attempts=$(git log origin/main..HEAD --grep='\[ci-fix\]' --oneline | wc -l)
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "attempts=$attempts" >> "$GITHUB_OUTPUT"
+          if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
+            gh pr comment "$pr" --body "CI still fails after $attempts automatic fix attempts, so I've stopped. Mention @claude with guidance, or have a look yourself. Failed run: ${{ github.event.workflow_run.html_url }}"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the failure log
+        if: steps.pr.outputs.skip != 'true'
+        run: |
+          mkdir -p /tmp/ci
+          gh run view "$RUN_ID" --log-failed > /tmp/ci/failed.log || true
+          # The useful part is near the end (test summary); keep the file small.
+          tail -c 200000 /tmp/ci/failed.log > /tmp/ci/failed-tail.log
+
+      - name: Set up Node
+        if: steps.pr.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies and the test browser
+        if: steps.pr.outputs.skip != 'true'
+        run: |
+          npm ci
+          npx playwright-core install --with-deps chromium-headless-shell
+
+      - name: Claude fixes the failure
+        if: steps.pr.outputs.skip != 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            CI failed on pull request #${{ steps.pr.outputs.pr }} (branch ${{ env.BRANCH }}), which you opened.
+            This is automatic fix attempt ${{ steps.pr.outputs.attempts }} + 1 of ${{ env.MAX_ATTEMPTS }}.
+            The failed steps' log is in /tmp/ci/failed-tail.log (the test summary is near the end).
+            Read CLAUDE.md first, and the PR description (gh pr view ${{ steps.pr.outputs.pr }}) for what the PR is for.
+
+            1. Find the cause. If a browser suite failed, the PR's change probably broke behavior that suite
+               checks: fix the code so the original behavior still works, rather than weakening the test. Only
+               change a test when the PR deliberately changes what it checks, and say so.
+            2. Reproduce and verify: npm run typecheck, npm test, npm run build, then
+               node e2e/run.mjs <the failed suites> (the browser is installed).
+            3. Commit on this branch with a message that ends with "[ci-fix]", and git push. Never push to main,
+               never merge.
+            4. Comment on the PR (gh pr comment ${{ steps.pr.outputs.pr }}) with what failed, why, and what you
+               changed. If you can't fix it without a product decision, don't push: comment explaining the
+               choice instead.
+          claude_args: >-
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm test),Bash(npm run typecheck),Bash(npm run build),Bash(npm ci),Bash(node e2e/run.mjs:*),Bash(node --test *),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh run view:*)"
