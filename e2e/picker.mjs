@@ -19,6 +19,10 @@ async function user(name) {
 }
 for (const n of ["pk_bea", "pk_cal", "pk_dot", "pk_eve", "pk_fay", "pk_gus"]) await (await user(n)).context().close();
 const p = await user("pk_amy");
+await p.screenshot({ path: `${SHOTS}/home.png`, fullPage: true });
+await p.click('a:text("Start a new game")');
+await p.waitForURL(BASE + "/new");
+await p.screenshot({ path: `${SHOTS}/new-game.png`, fullPage: true });
 const row = (u) => p.locator(".player-list li", { hasText: new RegExp(`@${u}(?!\\w)`) });
 check((await p.locator(".player-list li").count()) === 6, "everyone else is listed");
 check((await p.locator('input[type="search"]').count()) === 1, "search box shown with more than 5 players");
@@ -43,7 +47,7 @@ const id = p.url().split("/game/")[1];
 const players = (await db.query(`select u.username from game_players gp join users u on u.id=gp.user_id where game_id=$1 order by u.username`, [id])).rows.map((r) => r.username);
 check(JSON.stringify(players) === JSON.stringify(["pk_amy", "pk_bea", "pk_cal", "pk_gus"]), `game has the chosen players: ${players}`);
 // Unstar.
-await p.goto(BASE + "/");
+await p.goto(BASE + "/new");
 await row("pk_gus").locator("button.star").click();
 await p.waitForTimeout(1000);
 await p.reload();

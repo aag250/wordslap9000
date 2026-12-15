@@ -208,7 +208,7 @@ for (const n of ["ann", "ben", "cyn", "dee"]) await newUserPage(n);
 
 await scenario("player list: friends by star, opponent limits", async () => {
   const p = pages.ann;
-  await p.goto(BASE + "/");
+  await p.goto(BASE + "/new");
   const row = (u) => p.locator(".player-list li", { hasText: new RegExp(`@${u}(?!\\w)`) });
   check((await row("ann").count()) === 0, "you aren't in your own list");
   await row("ben").locator("button.star").click();

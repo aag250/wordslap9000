@@ -96,6 +96,16 @@ button {
   color: #fff;
   cursor: pointer;
 }
+a.button {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 0.8rem 1rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+}
 button:disabled { opacity: 0.6; }
 button .play-score { font-size: 1.2em; font-weight: 800; color: #ffd75e; }
 button .icon { vertical-align: -0.15em; margin-right: 0.2em; }

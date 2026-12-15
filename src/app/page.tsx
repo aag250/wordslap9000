@@ -1,10 +1,7 @@
-import { asc, eq, ne } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PlayerPicker } from "@/components/PlayerPicker";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { friendships, users } from "@/lib/db/schema";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { homeVersion, listGames } from "@/lib/game/store";
 import { gamesNeedingMyVote } from "@/lib/game/proposals";
@@ -23,19 +20,11 @@ export default async function Home() {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
 
-  const [games, version, everyone, friendRows, voteNeeded] = await Promise.all([
+  const [games, version, voteNeeded] = await Promise.all([
     listGames(db(), me.id),
     homeVersion(db(), me.id),
-    db()
-      .select({ id: users.id, username: users.username, displayName: users.displayName })
-      .from(users)
-      .where(ne(users.id, me.id))
-      .orderBy(asc(users.username)),
-    db().select({ id: friendships.friendId }).from(friendships).where(eq(friendships.userId, me.id)),
     gamesNeedingMyVote(db(), me.id),
   ]);
-  const friendIds = new Set(friendRows.map((f) => f.id));
-  const players = everyone.map((u) => ({ ...u, isFriend: friendIds.has(u.id) }));
   const active = games.filter((g) => g.status === "active");
   const finished = games.filter((g) => g.status === "finished").slice(0, 10);
 
@@ -46,7 +35,7 @@ export default async function Home() {
 
       <section className="card stack">
         <h2>Your games</h2>
-        {active.length === 0 && <p>No games going. Start one below.</p>}
+        {active.length === 0 && <p>No games going. Start one!</p>}
         <ul className="game-list">
           {active.map((g) => (
             <li key={g.id}>
@@ -94,7 +83,9 @@ export default async function Home() {
         )}
       </section>
 
-      <PlayerPicker players={players} />
+      <Link href="/new" className="button">
+        Start a new game
+      </Link>
     </div>
   );
 }

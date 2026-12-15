@@ -30,7 +30,7 @@ const standard = await premiums();
 check(!(await p.locator(".turn-line").textContent()).includes("random"), "standard game isn't labelled random");
 
 // Random game.
-await p.goto(BASE + "/");
+await p.goto(BASE + "/new");
 await p.check('input[name="board"][value="random"]');
 await pickAndStart(p, ["rb_bob"]);
 await p.waitForURL((u) => u.pathname.startsWith("/game/"));
