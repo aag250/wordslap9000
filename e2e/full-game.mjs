@@ -66,7 +66,7 @@ try {
   const bob = await user("bob");
 
   // Friends + new game
-  await alice.reload(); // bob signed up after alice's page loaded
+  await alice.goto(BASE + "/new"); // bob signed up after alice loaded
   await alice.locator(".player-list li", { hasText: "@bob" }).locator("button.star").click();
   await bob.goto(BASE + "/");
   assert((await bob.locator(".game-link").count()) === 0, "bob has no games yet");

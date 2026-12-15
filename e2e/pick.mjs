@@ -1,5 +1,6 @@
 // Shared helper: tick players in the new-game player list and start the game.
 export async function pickAndStart(page, usernames) {
+  if (new URL(page.url()).pathname !== "/new") await page.goto(new URL("/new", page.url()).href);
   for (const u of usernames) {
     await page.locator(".player-list li", { hasText: new RegExp(`@${u}(?!\\w)`) }).locator('input[type="checkbox"]').check();
   }
