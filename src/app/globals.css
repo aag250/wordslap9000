@@ -244,7 +244,7 @@ body:has(.game) .brand { font-size: 1.1rem; }
 .tile sub { position: absolute; right: 8%; bottom: 4%; font-size: 2.3cqi; font-weight: 700; }
 .tile.blank { color: #6b3f00; }
 .sq.draft .tile { background: #ffe9a8; outline: 2px solid var(--accent); outline-offset: -2px; }
-.sq.last .tile { background: #f7c95e; }
+.sq.last .tile { background: #7fd4f0; border-color: #0b4a66; box-shadow: 0 0 0 2px #0b4a66; }
 
 .turn-line { margin: 0; text-align: center; color: var(--muted); }
 
