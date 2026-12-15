@@ -64,6 +64,8 @@ await q(`insert into moves (game_id, seq, user_id, type, placements, words, scor
 await q(`update games set board=$2::jsonb, move_count=$3, turn_seat=$4, pending_play=$5::jsonb where id=$1`, [id, JSON.stringify(board), seq, (lastSeat + 1) % 4 === amySeat ? (amySeat + 1) % 4 : (lastSeat + 1) % 4,
   JSON.stringify({ seat: lastSeat, moveSeq: seq, placements: pp, words: [{ word: pw, score: 22 }], score: 22, drawn: [], scorelessBefore: 0, final: false })]);
 await q(`update game_players set score=10 where game_id=$1`, [id]);
+// A fixed rack for amy: a blank would ask for its letter instead of placing, so no hint would show.
+await q(`update game_players set rack=$3::jsonb where game_id=$1 and user_id=$2`, [id, userAt(amySeat), JSON.stringify([..."RETAINS"].map((letter) => ({ letter, blank: false })))]);
 await amy.context().close();
 
 const minBoard = (w, h) => (w > 600 ? 400 : h >= 800 ? w - 20 : h >= 640 ? 270 : 220);
@@ -84,7 +86,8 @@ for (const [w, h] of sizes) {
   });
   const fits = m.scrollH <= m.innerH && m.scrollW <= m.innerW;
   const visible = m.strip.bottom <= m.innerH + 0.5 && m.rack.bottom <= m.innerH;
-  check(fits && visible && m.challenge && m.hint && m.board.w >= minBoard(w, h), `${w}×${h}: no scroll (page ${m.scrollH}/${m.innerH}), board ${Math.round(m.board.w)}px, strip at ${Math.round(m.strip.bottom)}`);
+  check(fits && visible && m.challenge && m.hint && m.board.w >= minBoard(w, h), `${w}×${h}: no scroll (page ${m.scrollH}/${m.innerH}), board ${Math.round(m.board.w)}px, strip at ${Math.round(m.strip.bottom)}` +
+    (fits && visible && m.challenge && m.hint ? "" : ` [fits ${fits}, visible ${visible}, challenge ${m.challenge}, hint ${m.hint}]`));
   if (w === 320 || w === 390) await p.screenshot({ path: `${SHOTS}/layout-${w}.png` });
   if (w === 390) {
     // Log sheet: opens, has every move, scrolls by itself, definitions work, closes.
