@@ -16,11 +16,32 @@ async function user(name, { clock = false } = {}) {
   await p.waitForURL(BASE + "/");
   return p;
 }
+/**
+ * Waits until the page's live updates have started (its first version check), stepping the fake
+ * clock 5 seconds at a time. A page has loaded before React has started its effects; running the
+ * clock before that would fast-forward time the idle timer never sees.
+ */
+async function pollingStarted(page) {
+  let seen = false;
+  const onRequest = (r) => r.url().includes("/version") && (seen = true);
+  page.on("request", onRequest);
+  try {
+    for (let i = 0; i < 100 && !seen; i++) {
+      await page.clock.runFor(5000);
+      await page.waitForTimeout(50);
+    }
+  } finally {
+    page.off("request", onRequest);
+  }
+  if (!seen) throw new Error("FAILED: live updates never started");
+}
+
 const ann = await user("idle_ann", { clock: true });
 const ben = await user("idle_ben");
 let polls = 0;
 ann.on("request", (r) => r.url().includes("/api/home/version") && polls++);
 await ann.bringToFront();
+await pollingStarted(ann);
 
 // 4 minutes of nothing, then a mouse move: activity resets the idle clock.
 await ann.clock.runFor("04:00");
@@ -53,6 +74,7 @@ await ann.screenshot({ path: `${SHOTS}/idle-resumed.png` });
 
 // Same on a game page: pause, then return to the tab (visibility) resumes.
 await ann.goto(ben.url());
+await pollingStarted(ann);
 await ann.clock.runFor("06:00");
 await ann.locator(".paused-banner").waitFor({ timeout: 5000 });
 await ann.screenshot({ path: `${SHOTS}/idle-paused-game.png` });

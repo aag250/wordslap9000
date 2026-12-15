@@ -161,7 +161,9 @@ try {
   await def.locator(".close").click();
   assert((await p1.locator(".definition").count()) === 0, "definition closes");
 
-  // 5. Error path: a disconnected play is refused in the preview.
+  // 5. Error path: a disconnected play is refused in the preview. (Fixed rack: tiles drawn since
+  // could include a blank, which asks for its letter instead of placing.)
+  await rigRack(n1, "RETAINS");
   await p1.reload();
   await p1.locator(".rack-tile").first().click();
   await p1.getByRole("button", { name: "row 1 column 1", exact: true }).click();
