@@ -72,6 +72,14 @@ a { color: var(--accent); }
 .topbar a, .topbar .link { color: #fff; }
 .topbar nav { display: flex; gap: 1rem; align-items: center; }
 .brand { font-weight: 800; font-size: 1.25rem; text-decoration: none; letter-spacing: -0.02em; }
+/* The longer brand name plus the nav links don't fit one row on very narrow phones. */
+.topbar { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+.topbar nav { flex-wrap: wrap; }
+@media (max-width: 380px) {
+  .topbar { padding-left: 0.6rem; padding-right: 0.6rem; }
+  .topbar nav { gap: 0.6rem; }
+  .brand { font-size: 1.1rem; }
+}
 
 main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
 
