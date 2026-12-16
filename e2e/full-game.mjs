@@ -147,12 +147,12 @@ try {
   log(n1, "challenge succeeded");
   await p2.reload();
   const wonBanner = await p2.locator('[data-challenge="won"]').textContent();
-  assert(wonBanner?.includes("challenged your") && wonBanner.includes("taken back"), "challenged player sees the successful challenge: " + wonBanner);
+  assert(wonBanner?.includes("challenged your") && wonBanner.includes("stays on the board"), "challenged player sees the successful challenge: " + wonBanner);
   await p2.screenshot({ path: `${SHOTS}/challenge-won-for-owner.png`, fullPage: true });
   const zSquare = p1.getByRole("button", { name: "row 9 column 10", exact: true });
-  for (let i = 0; i < 20 && ((await zSquare.textContent()) ?? "").includes("Z"); i++) await p1.waitForTimeout(250);
-  assert(!((await zSquare.textContent()) ?? "").includes("Z"), "Z removed from the board");
-  assert((await turnName(p1)).startsWith("Your turn"), "P1's turn after P2 loses theirs");
+  await p1.reload();
+  assert(((await zSquare.textContent()) ?? "").includes("Z"), "Z stays on the board after the successful challenge");
+  assert((await turnName(p1)).startsWith("Your turn"), "P1's turn after the challenge");
   await p1.screenshot({ path: `${SHOTS}/3-after-challenge.png`, fullPage: true });
 
   // Move log: settled words are colored; tapping a green word shows its definition.

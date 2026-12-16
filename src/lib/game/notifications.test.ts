@@ -56,8 +56,8 @@ describe("gameNotices", () => {
     const s = play(game(), 0, across("CAT", 7, 6)).state;
     const won = notices(s, "b", (x) => challenge(x, 1, () => false, rng())).notices;
     const toAnn = won.find((x) => x.userId === "a")!;
-    assert.equal(toAnn.title, "Play challenged off");
-    assert.match(toAnn.body, /^Ben challenged CAT: it was taken back\./);
+    assert.equal(toAnn.title, "Play challenged");
+    assert.match(toAnn.body, /^Ben challenged CAT: it stays on the board, but Ben gets its points\./);
     assert.ok(!won.some((x) => x.userId === "b"));
 
     const lost = notices(play(game(), 0, across("CAT", 7, 6)).state, "b", (x) => challenge(x, 1, () => true, rng())).notices;

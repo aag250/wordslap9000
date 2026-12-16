@@ -6,7 +6,7 @@ import type { Placement } from "../db/schema.ts";
 import type { MoveView } from "./store.ts";
 
 export type ChallengeResult = {
-  /** "won": the challenger was right and the play was taken back. "lost": the play stands. */
+  /** "won": the challenger was right (the word stays, its points go to the challenger). "lost": the play stands. */
   outcome: "won" | "lost";
   challengerSeat: number;
   /** Whoever made the challenged play. */
@@ -15,6 +15,8 @@ export type ChallengeResult = {
   words: string[];
   /** The words that were not allowed (empty if the challenge failed). */
   invalidWords: string[];
+  /** The challenged play's score: the challenger's gain if they won. */
+  points: number;
   /** Squares the challenged play covered. */
   placements: Placement[];
 };
@@ -31,6 +33,7 @@ export function latestChallenge(moves: MoveView[]): ChallengeResult | null {
         challengedSeat: target.seat,
         words: (target.words ?? []).map((w) => w.word),
         invalidWords: m.invalidWords ?? [],
+        points: target.score,
         placements: target.placements ?? [],
       };
     }

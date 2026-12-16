@@ -561,9 +561,9 @@ function ChallengeBanner({ view, result }: { view: GameView; result: ChallengeRe
       <span>
         {challenger} challenged {owner} {words}.{" "}
         {won
-          ? `${bad} ${result.invalidWords.length === 1 ? "isn't a word" : "aren't words"}: the play was taken back${
-              you(result.challengedSeat) ? " and the tiles are back on your rack" : ""
-            }.`
+          ? `${bad} ${result.invalidWords.length === 1 ? "isn't a word" : "aren't words"}: the word stays on the board, but ${
+              you(result.challengerSeat) ? "you get" : `${challenger} gets`
+            } its ${result.points} points${you(result.challengedSeat) ? " instead of you" : ""}.`
           : `It's a word, so it stands and ${you(result.challengerSeat) ? "you lose" : `${challenger} loses`} a turn.`}
       </span>
     </div>
@@ -624,7 +624,7 @@ function describe(m: MoveView, t: WordToggle): ReactNode {
         <>
           {m.displayName} challenged:{" "}
           <Words words={(m.invalidWords ?? []).map((word) => ({ word, score: 0, valid: false }))} t={t} /> not
-          allowed, play taken back
+          allowed: the word stays, challenger gets {m.score} points
         </>
       );
     case "challenge_lost":

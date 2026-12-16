@@ -446,7 +446,7 @@ export function pass(state: GameState, seat: number): ActionResult {
 
 /**
  * Challenges the most recent play. `isValid` decides each word (the dictionary plus agreed changes).
- * - Any invalid word: the play is taken back and its player has lost that turn.
+ * - Any invalid word: the play stays on the board, but its points go to the challenger instead.
  * - All valid: the play stands and the challenger loses their next turn.
  */
 export function challenge(
@@ -467,19 +467,12 @@ export function challenge(
   s.pendingPlay = null;
 
   if (invalidWords.length > 0) {
-    const them = player(s, pending.seat);
-    for (const t of pending.drawn) takeFromRack(them.rack, t);
-    s.bag.push(...pending.drawn);
-    shuffle(s.bag, rng);
-    for (const p of pending.placements) {
-      s.board[p.row]![p.col] = null;
-      them.rack.push(p.blank ? { letter: "?", blank: true } : { letter: p.letter, blank: false });
-    }
-    them.score -= pending.score;
-    s.consecutiveScoreless = pending.scorelessBefore;
-    turn.record({ seat, type: "challenge_won", score: 0, targetSeq: pending.moveSeq, invalidWords });
-    // The voided play counts as a scoreless turn. The turn has already moved on past the player.
-    countScoreless(turn);
+    // The word stays on the board and can be played on, but its points go to the challenger.
+    player(s, pending.seat).score -= pending.score;
+    player(s, seat).score += pending.score;
+    s.consecutiveScoreless = 0;
+    turn.record({ seat, type: "challenge_won", score: pending.score, targetSeq: pending.moveSeq, invalidWords });
+    if (pending.final) finish(turn, pending.seat);
     return turn.result();
   }
 

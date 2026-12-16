@@ -10,6 +10,7 @@ const play = mv({
   seq: 1,
   seat: 0,
   type: "play",
+  score: 10,
   words: [{ word: "QAT", score: 10 }],
   placements: [{ row: 7, col: 7, letter: "Q", blank: false }],
 });
@@ -20,6 +21,7 @@ test("a successful challenge is reported", () => {
   assert.equal(r?.challengerSeat, 1);
   assert.equal(r?.challengedSeat, 0);
   assert.deepEqual(r?.invalidWords, ["QAT"]);
+  assert.equal(r?.points, 10);
   assert.equal(r?.placements.length, 1);
 });
 

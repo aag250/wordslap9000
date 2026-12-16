@@ -34,10 +34,10 @@ R5: Dictionary: the ENABLE word list (public domain), shipped as a static file, 
 R6: Words are not checked when played. Any other player may challenge, and the dictionary settles it:
   - A play can be challenged only until the next player moves, and only once.
   - Every word formed by the play is checked, not only the main word.
-  - If the challenge succeeds, the play is taken back, the tiles go back to the player's rack, and that player has lost their turn.
+  - If the challenge succeeds, the play stays on the board and can be played on, but its points go to the challenger instead of the player who made it.
   - If the challenge fails, the challenger loses their next turn.
   - When a player goes out, the game waits: another player must accept the final play or challenge it.
-  - After a challenge, a banner above the board tells everyone in the game who challenged which play and whether it succeeded or failed, until the next move. On the board, the challenged squares are outlined green if the play stands, or red and dashed (now empty) if it was taken back.
+  - After a challenge, a banner above the board tells everyone in the game who challenged which play and whether it succeeded or failed, until the next move. On the board, the challenged squares are outlined green if the play stands, or red and dashed if the challenge succeeded (the word stays).
 
 R7: Source code on the GitHub free tier.
 
@@ -47,7 +47,7 @@ R9: Designed for phones first: it must display and play well on a phone screen (
 
 R10: TypeScript is the primary language.
 
-R11: Detailed statistics for each player. Every move and challenge is stored as a single, unchanging record, and stats are worked out from those records. Examples: wins/losses/draws overall and per opponent, average and best score, best play (word and points), number of 7-tile bonuses, challenge success rate, and average points per turn. Plays that were challenged off don't count. A Stats page lists everyone's results, and each player has a page with their full statistics.
+R11: Detailed statistics for each player. Every move and challenge is stored as a single, unchanging record, and stats are worked out from those records. Examples: wins/losses/draws overall and per opponent, average and best score, best play (word and points), number of 7-tile bonuses, challenge success rate, and average points per turn. Plays that were successfully challenged don't count. A Stats page lists everyone's results, and each player has a page with their full statistics.
 
 R12: Players can have several games going at once. The home page lists them, games where it's your turn first, then finished games.
 
