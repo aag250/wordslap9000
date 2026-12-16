@@ -245,6 +245,11 @@ body:has(.game) .brand { font-size: 1.1rem; }
 .tile.blank { color: #6b3f00; }
 .sq.draft .tile { background: #ffe9a8; outline: 2px solid var(--accent); outline-offset: -2px; }
 .sq.last .tile { background: #f7c95e; }
+.sq.challenge-lost .tile { outline: 3px solid #2e8b57; outline-offset: -3px; }
+.sq.challenge-won { outline: 3px dashed #c0392b; outline-offset: -3px; }
+.challenge-banner { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; font-size: 0.95rem; border-left: 6px solid; }
+.challenge-banner.won { background: #fde3df; border-color: #c0392b; color: #4a0d07; }
+.challenge-banner.lost { background: #dff3e6; border-color: #2e8b57; color: #0d3a20; }
 
 .turn-line { margin: 0; text-align: center; color: var(--muted); }
 

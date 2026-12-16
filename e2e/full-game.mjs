@@ -116,6 +116,11 @@ try {
   await p2.getByRole("button", { name: "Challenge" }).click();
   await p2.getByText("Challenge failed").waitFor();
   log(n2, "challenge failed as expected");
+  assert((await p2.locator('[data-challenge="lost"]').textContent())?.includes("You challenged"), "challenger sees a failed-challenge banner");
+  await p1.reload();
+  const lostBanner = await p1.locator('[data-challenge="lost"]').textContent();
+  assert(lostBanner?.includes("challenged your") && lostBanner.includes("it stands"), "challenged player sees the failed challenge: " + lostBanner);
+  await p1.screenshot({ path: `${SHOTS}/challenge-failed-for-owner.png`, fullPage: true });
   await p1.reload();
   assert((await turnName(p1)).startsWith("Your turn"), "P1 moves again after P2 loses a turn");
 
@@ -140,6 +145,10 @@ try {
   await p1.getByRole("button", { name: "Challenge" }).click();
   await p1.getByText("Challenge successful: SZ not allowed").waitFor();
   log(n1, "challenge succeeded");
+  await p2.reload();
+  const wonBanner = await p2.locator('[data-challenge="won"]').textContent();
+  assert(wonBanner?.includes("challenged your") && wonBanner.includes("taken back"), "challenged player sees the successful challenge: " + wonBanner);
+  await p2.screenshot({ path: `${SHOTS}/challenge-won-for-owner.png`, fullPage: true });
   const zSquare = p1.getByRole("button", { name: "row 9 column 10", exact: true });
   for (let i = 0; i < 20 && ((await zSquare.textContent()) ?? "").includes("Z"); i++) await p1.waitForTimeout(250);
   assert(!((await zSquare.textContent()) ?? "").includes("Z"), "Z removed from the board");

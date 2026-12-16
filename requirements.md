@@ -37,6 +37,7 @@ R6: Words are not checked when played. Any other player may challenge, and the d
   - If the challenge succeeds, the play is taken back, the tiles go back to the player's rack, and that player has lost their turn.
   - If the challenge fails, the challenger loses their next turn.
   - When a player goes out, the game waits: another player must accept the final play or challenge it.
+  - After a challenge, a banner above the board tells everyone in the game who challenged which play and whether it succeeded or failed, until the next move. On the board, the challenged squares are outlined green if the play stands, or red and dashed (now empty) if it was taken back.
 
 R7: Source code on the GitHub free tier.
 

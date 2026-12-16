@@ -9,6 +9,7 @@ import type { Placement, Tile } from "@/lib/db/schema";
 import { BOARD_SIZE, CENTER } from "@/lib/game/board";
 import { analyzePlay, FIRST_PLAY_PREMIUM_MIN_LENGTH, GameError } from "@/lib/game/engine";
 import type { GameView, LoggedWord, MoveView } from "@/lib/game/store";
+import { latestChallenge, type ChallengeResult } from "@/lib/game/challengeResult";
 import { getDefinition, type Definition, type Sense } from "@/lib/definitions";
 import { MIN_BAG_FOR_EXCHANGE, RACK_SIZE, tilePoints } from "@/lib/game/tiles";
 import {
@@ -120,6 +121,10 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
   }, [drafts, view.board]);
 
   const lastPlay = new Set((view.pendingPlay?.placements ?? []).map((p) => p.row * BOARD_SIZE + p.col));
+  const challengeResult = useMemo(() => latestChallenge(view.recentMoves), [view.recentMoves]);
+  const challengeSquares = new Map(
+    (challengeResult?.placements ?? []).map((p) => [p.row * BOARD_SIZE + p.col, challengeResult!.outcome] as const),
+  );
   const draftAt = (r: number, c: number) => drafts.find((d) => d.row === r && d.col === c);
   const nameOf = (seat: number) => view.players.find((p) => p.seat === seat)?.displayName ?? "?";
 
@@ -271,6 +276,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
         <AutoRefresh endpoint={`/api/game/${view.id}/version`} version={version} intervalMs={POLL_MS} />
       )}
       <Scoreboard view={view} />
+      {challengeResult && <ChallengeBanner view={view} result={challengeResult} />}
 
       <div className={zoomed ? "board-area zoomed" : "board-area"} ref={boardArea}>
         <div className="board" role="grid" aria-label="Board">
@@ -286,6 +292,7 @@ export function GameClient({ view, proposals, version }: { view: GameView; propo
                 tile ? "filled" : "",
                 draft ? "draft" : "",
                 lastPlay.has(r * BOARD_SIZE + c) ? "last" : "",
+                challengeSquares.has(r * BOARD_SIZE + c) ? `challenge-${challengeSquares.get(r * BOARD_SIZE + c)}` : "",
                 hoverKey === `${r}-${c}` ? "drop-target" : "",
               ].join(" ");
               const shown: Tile | null = tile ?? (draft ? { letter: draft.letter, blank: view.myRack[draft.rackIndex]!.blank } : null);
@@ -536,6 +543,30 @@ function TileFace({ tile }: { tile: Tile }) {
       {tile.letter === "?" ? "" : tile.letter}
       {!tile.blank && <sub>{tilePoints(tile)}</sub>}
     </span>
+  );
+}
+
+/** Says what a challenge decided, to everyone in the game, until the next move. */
+function ChallengeBanner({ view, result }: { view: GameView; result: ChallengeResult }) {
+  const name = (seat: number) => view.players.find((p) => p.seat === seat)?.displayName ?? "?";
+  const you = (seat: number) => seat === view.mySeat;
+  const challenger = you(result.challengerSeat) ? "You" : name(result.challengerSeat);
+  const owner = you(result.challengedSeat) ? "your" : `${name(result.challengedSeat)}'s`;
+  const words = result.words.join(", ");
+  const won = result.outcome === "won";
+  const bad = result.invalidWords.join(", ");
+  return (
+    <div className={`challenge-banner ${won ? "won" : "lost"}`} role="status" data-challenge={result.outcome}>
+      <strong>{won ? "Word challenge won" : "Word challenge lost"}</strong>
+      <span>
+        {challenger} challenged {owner} {words}.{" "}
+        {won
+          ? `${bad} ${result.invalidWords.length === 1 ? "isn't a word" : "aren't words"}: the play was taken back${
+              you(result.challengedSeat) ? " and the tiles are back on your rack" : ""
+            }.`
+          : `It's a word, so it stands and ${you(result.challengerSeat) ? "you lose" : `${challenger} loses`} a turn.`}
+      </span>
+    </div>
   );
 }
 
