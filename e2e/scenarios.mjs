@@ -285,6 +285,11 @@ await scenario("exchange: allowed with 7+ in bag, disabled below", async () => {
   const id = await startGame("cyn", ["dee"]);
   const first = await onTurn(id);
   await rig(id, first, "QQQZZXJ");
+  // The real bag may still hold a Q, which could be drawn back and fail the Q count below (flaky); swap any Q in the bag for an E.
+  await q(
+    `update games set bag = (select coalesce(jsonb_agg(case when e->>'letter' = 'Q' then jsonb_set(e, '{letter}', '"E"') else e end), '[]'::jsonb) from jsonb_array_elements(bag) e) where id = $1`,
+    [id],
+  );
   let p = await open(first, id);
   await p.getByRole("button", { name: "Exchange" }).click();
   await p.locator(".rack-tile").nth(0).click();
