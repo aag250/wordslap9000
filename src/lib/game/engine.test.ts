@@ -171,16 +171,17 @@ describe("play", () => {
 });
 
 describe("challenge", () => {
-  test("successful challenge takes the play back", () => {
+  test("successful challenge leaves the word and gives its points to the challenger", () => {
     const s0 = game("CXT", "DOG");
-    const bagBefore = s0.bag.length;
     const { state: s1 } = play(s0, 0, word("CXT", 7, 6));
+    const played = s1.players[0]!.score;
     const { state, moves } = challenge(s1, 1, valid("CAT"), rng(2));
-    assert.equal(state.board[7]![7], null);
+    assert.deepEqual(state.board[7]![7], { letter: "X", blank: false });
     assert.equal(state.players[0]!.score, 0);
-    assert.deepEqual(state.players[0]!.rack.map((t) => t.letter).sort(), ["C", "T", "X"]);
-    assert.equal(state.bag.length, bagBefore);
-    assert.equal(state.turnSeat, 1, "turn stays with the challenger: the player lost their turn");
+    assert.equal(state.players[1]!.score, played);
+    assert.equal(moves[0]!.score, played);
+    assert.equal(state.players[0]!.rack.length, s1.players[0]!.rack.length, "tiles stay spent");
+    assert.equal(state.turnSeat, 1, "turn stays with the challenger");
     assert.equal(state.pendingPlay, null);
     assert.deepEqual(moves[0]!.invalidWords, ["CXT"]);
     assert.equal(moves[0]!.type, "challenge_won");
@@ -263,6 +264,18 @@ describe("game end", () => {
     const { state: s1 } = play(s0, 0, word("AT", 7, 8));
     const { state } = challenge(s1, 1, valid("CAT"));
     assert.equal(state.status, "finished");
+  });
+
+  test("a successful challenge of the final play ends the game, and the challenger gets the points", () => {
+    const s0 = game("AT", "QZ");
+    s0.bag = [];
+    s0.board[7]![7] = { letter: "C", blank: false };
+    const { state: s1 } = play(s0, 0, word("AT", 7, 8));
+    const { state } = challenge(s1, 1, () => false);
+    assert.equal(state.status, "finished");
+    assert.equal(state.board[7]![8]?.letter, "A");
+    assert.equal(state.players[0]!.score, 20, "no points for the play, plus the opponent's tiles");
+    assert.equal(state.players[1]!.score, 5 - 20);
   });
 
   test("resigning in a 2-player game ends it; the other player wins", () => {

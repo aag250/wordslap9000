@@ -71,8 +71,9 @@ describe("store", () => {
 
     await as(id, second, (s, seat) => challenge(s, seat, (w) => w !== "CXT"));
     view = (await getGameView(db, id, first))!;
-    assert.equal(view.board[7]![7], null);
+    assert.equal(view.board[7]![7]?.letter, "X", "the word stays on the board");
     assert.equal(view.players.find((p) => p.userId === first)!.score, 0);
+    assert.ok(view.players.find((p) => p.userId === second)!.score > 0, "the challenger gets the points");
     assert.deepEqual(view.recentMoves.map((m) => m.type), ["challenge_won", "play"]);
     assert.deepEqual(view.recentMoves[0]!.invalidWords, ["CXT"]);
     assert.equal(view.moveCount, 2);

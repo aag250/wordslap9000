@@ -60,9 +60,9 @@ export function gameNotices(
     const word = wordsOf(challenged);
     add(
       userAt(challenged.seat),
-      m.type === "challenge_won" ? "Play challenged off" : "Challenge failed",
+      m.type === "challenge_won" ? "Play challenged" : "Challenge failed",
       m.type === "challenge_won"
-        ? `${actor} challenged ${word}: it was taken back.`
+        ? `${actor} challenged ${word}: it stays on the board, but ${actor} gets its points.`
         : `${actor} challenged ${word}: it stands, and ${actor} loses a turn.`,
     );
   }

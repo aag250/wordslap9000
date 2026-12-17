@@ -357,7 +357,7 @@ await scenario("going out: opponent must challenge or accept; accept ends the ga
   check(out.score === 6 + 20 && other.score === 5 - 20, `scores adjusted: ${out.score}, ${other.score}`);
 });
 
-await scenario("going out with a bogus word: challenge takes it back, game continues", async () => {
+await scenario("going out with a bogus word: challenge keeps it on the board, challenger gets the points, game ends", async () => {
   const id = await startGame("ben", ["dee"]);
   const first = await openingCat(id);
   const second = (await seatsOf(id)).find((u) => u !== first);
@@ -370,10 +370,11 @@ await scenario("going out with a bogus word: challenge takes it back, game conti
   p = await open(first, id);
   await p.getByRole("button", { name: "Challenge" }).click();
   check(/Challenge successful: CATZ/.test(await errorText(p)), "challenge succeeds");
-  const g = await game(id);
-  check(g.status === "active", "game continues");
-  check((await players(id)).find((x) => x.username === second).rack.length === 1, "Z back on rack");
-  check((await onTurn(id)) === first, "first player's turn");
+  await waitMoves(id, 3);
+  check((await game(id)).status === "finished", "game over: the invalid final play still went out");
+  const ps = await players(id);
+  check(ps.find((x) => x.username === second).rack.length === 0, "Z stays played");
+  check(ps.find((x) => x.username === first).score > ps.find((x) => x.username === second).score, "challenger got the points");
 });
 
 await scenario("going out with a valid word: failed challenge ends the game", async () => {
@@ -482,9 +483,10 @@ await scenario("dictionary changes (O3 data): added word survives challenge, rem
   await p.getByRole("button", { name: "Challenge" }).click();
   check(/Challenge successful: CAT/.test(await errorText(p)), "removed word fails challenge");
   // second plays QZ under... need tiles on board: second plays "AT" then first adds QZ under T? Simpler: second plays TQZ through center.
-  await rig(id, second, "TQZAAAA");
+  // CAT stays on the board after the won challenge; second builds TQZ down from its T.
+  await rig(id, second, "QZAAAAA");
   p = await open(second, id);
-  await tapWord(p, "TQZ", 7, 6);
+  await tapWord(p, "QZ", 8, 8, false);
   await clickPlay(p);
   await waitMoves(id, 3);
   p = await open(first, id);
